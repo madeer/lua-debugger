@@ -128,7 +128,11 @@ final class Session implements AutoCloseable {
         try {server.close();} catch(IOException ignored) {}
         if (peer!=null) try {peer.close();} catch(IOException ignored) {}
         if (process!=null && process.isAlive()) process.destroyForcibly();
-        try {Files.deleteIfExists(directory.resolve("ticket"));Files.deleteIfExists(directory);} catch(IOException ignored) {}
+        try {
+            Files.deleteIfExists(directory.resolve("ticket"));
+            Files.deleteIfExists(directory.resolve("mobdebug-path"));
+            Files.deleteIfExists(directory);
+        } catch(IOException ignored) {}
     }
 
     static String report(Request request,JsonObject reply) {

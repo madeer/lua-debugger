@@ -49,6 +49,8 @@ if (Test-Path -LiteralPath $legacyGson) {
   & "$jdk\java.exe" -ea "-Dfile.encoding=UTF-8" -cp "$legacyGson;$stage\tests;$classes;$cp" dev.luasnapshot.ProfilesChecks
   if ($LASTEXITCODE) { throw 'Redis profile compatibility test failed with Gson 2.8.6' }
 }
+& "$jdk\java.exe" -ea "-Dfile.encoding=UTF-8" -cp "$stage\tests;$classes;$cp" dev.luasnapshot.MobDebugPathChecks (Resolve-Path "$plugin\runtime").Path $Emmy
+if ($LASTEXITCODE) { throw 'MobDebug module path compatibility test failed' }
 & "$jdk\java.exe" -ea "-Dsnapshot.test=true" "-Dfile.encoding=UTF-8" -cp "$stage\tests;$classes;$cp" dev.luasnapshot.Checks (Resolve-Path "$plugin\runtime").Path $SampleProject
 if ($LASTEXITCODE) { throw 'Tests failed' }
 if ($CheckDebug -or $CheckProfiles) {

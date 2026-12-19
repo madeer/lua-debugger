@@ -1,7 +1,11 @@
 -- 复用 EmmyLua 提供的调试器。只在插件自己的 Lua 进程内调整首次握手。
-local path = assert(package.path:gsub('\\','/'):match('([^;]+/debugger/mobdebug/%?%.lua);'),
-    'EmmyLua MobDebug module not found')
-local mob = assert(loadfile((path:gsub('%?', 'mobdebug'))))('mobdebug')
+-- 不从 package.path 推断安装目录：EmmyLua 1.4.26 拼接的反斜杠路径
+-- 在执行 -e 时已被 Lua 当作转义处理。会话文件同时兼容新旧 EmmyLua。
+local config = assert(io.open('mobdebug-path','r'), 'EmmyLua MobDebug path file not found')
+local path = config:read('*l')
+config:close()
+assert(path and path ~= '', 'EmmyLua MobDebug path is empty')
+local mob = assert(loadfile((path:gsub('\\','/'))))('mobdebug')
 local connect = mob.connect
 local socket = require('socket')
 function mob.connect(...)
