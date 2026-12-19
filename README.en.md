@@ -2,12 +2,12 @@
 
 Debug Redis Lua scripts in IntelliJ IDEA. The plugin generates a form for `KEYS` and `ARGV`, lets you set breakpoints in the original Lua source, and shows return values and data changes.
 
-Version 0.2.8 is a Windows x64 preview release targeting IntelliJ IDEA 2025.3 and later (build 253+, JBR 21 or newer). It has been verified on IntelliJ IDEA 2025.3.1 with EmmyLua 1.4.23. The plugin depends on EmmyLua's debugger API; other EmmyLua versions require separate validation. The distribution includes Lua 5.1, LuaSocket, and lua-cjson, so it does not require Python, Docker, an external Lua installation, or a Java project.
+Version 0.2.9 is a Windows x64 preview release targeting IntelliJ IDEA 2024.2 through 2026.2 (builds 242–262, JBR 21 or newer). Marketplace Plugin Verifier reports compatibility from IntelliJ IDEA 2024.2.6 through 2026.2.7; build and functional tests use IntelliJ IDEA 2025.3.1 with EmmyLua 1.4.23. The plugin depends on EmmyLua's debugger API; other EmmyLua versions require separate validation. IntelliJ IDEA 2026.3 is not declared yet because the EmmyLua dependency has not passed verification there. The distribution includes Lua 5.1, LuaSocket, and lua-cjson, so it does not require Python, Docker, an external Lua installation, or a Java project.
 
 ## Install and run the first script
 
 1. Install or enable **EmmyLua** (plugin ID `com.tang`) in **Settings → Plugins**.
-2. Choose **Install Plugin from Disk** from the plugin gear menu and select `lua-snapshot-debugger-0.2.8.zip`.
+2. Choose **Install Plugin from Disk** from the plugin gear menu and select `lua-snapshot-debugger-0.2.9.zip`.
 3. Open the [examples](examples) directory as an IDEA project. In [cart.lua](examples/cart.lua), set a breakpoint on the `local after = ...` line.
 4. Right-click the Lua file and choose **Debug Redis Lua…**, or open **View → Tool Windows → Lua Debugger**.
 5. Select **Offline · Empty Snapshot** and click **Run**. The sample returns `[0,2]` and shows the changed fields and TTL for `cart:guest`. Click **Debug** to stop at a business breakpoint. Use F7 to step into, F8 to step over, and F9 to continue.
@@ -45,7 +45,7 @@ Use **Save As** and **Load** to store a script path and its parameters. A saved 
 
 ## Build from source
 
-The build and verification baseline is Windows x64, PowerShell 7, IntelliJ IDEA 2025.3.1 (JBR 21), and EmmyLua 1.4.23. The published package targets IntelliJ IDEA 2025.3 and later (build 253+).
+The build and functional verification baseline is Windows x64, PowerShell 7, IntelliJ IDEA 2025.3.1 (JBR 21), and EmmyLua 1.4.23. The published package targets IntelliJ IDEA 2024.2–2026.2 (builds 242–262), which is also the range checked by Marketplace Plugin Verifier.
 
 ```powershell
 ./build.ps1 -Idea 'C:\Tools\IntelliJ IDEA 2025.3' -Emmy 'C:\Tools\IntelliJ-EmmyLua'
