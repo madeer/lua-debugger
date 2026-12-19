@@ -1,4 +1,4 @@
-# JetBrains Marketplace Listing
+# Lua Snapshot Debugger — JetBrains Marketplace Listing
 
 ## Short description
 
@@ -12,11 +12,12 @@ The plugin is a Windows x64 preview release. It requires EmmyLua 1.4.23 and bund
 
 Use offline mode for safe local simulation, snapshot mode to load Redis data into memory before execution, or real Redis mode when you need to inspect live reads and writes. Real Redis mode shows the target connection and KEYS before execution and restricts access to the keys declared by the current script.
 
-## Release notes for 0.2.6
+## Release notes for 0.2.7
 
+- Renamed the plugin to Lua Snapshot Debugger for a more distinctive Marketplace identity.
 - Added the English Marketplace and project documentation.
 - Kept the Windows x64 runtime and EmmyLua 1.4.23 integration.
-- No functional behavior was changed from 0.2.5.
+- No functional behavior was changed from 0.2.6.
 
 ## Suggested tags
 
