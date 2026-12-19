@@ -1,0 +1,83 @@
+-- Only a random one-time loopback ticket is read from the working directory.
+local socket = require('socket')
+local json = require('cjson')
+local base = arg[0]:gsub('\\','/'):match('^(.*)/')
+local adapter = dofile(base..'/redis_local.lua')
+local ticket = assert(io.open('ticket','r'))
+local port, secret = ticket:read('*l','*l')
+ticket:close()
+local link = assert(socket.connect('127.0.0.1',tonumber(port)))
+link:settimeout(30)
+assert(link:send(secret..'\n'))
+local message = assert(link:receive('*l'))
+local request = json.decode(message)
+message = nil
+local db, input = request.db, request.input
+local redis, writes, logs = adapter(db,os.time()*1000)
+if request.live then
+    -- 真实读写通过 Java 连接执行，Lua 进程只持有本机通道。
+    function redis.call(command, ...)
+        local args = {tostring(command)}
+        for i=1,select('#',...) do
+            local value = select(i,...)
+            assert(type(value)=='string' or type(value)=='number','Redis 参数必须为字符串或数值')
+            args[#args+1] = type(value)=='number' and ('%.17g'):format(value) or value
+        end
+        assert(link:send(json.encode({redis=args})..'\n'))
+        local response = assert(link:receive('*l'))
+        local answer = json.decode(response)
+        if answer.error then error(answer.error,2) end
+        local cmd = args[1]:upper()
+        writes[cmd] = (writes[cmd] or 0) + 1
+        return answer.result
+    end
+    function redis.pcall(...)
+        local ok, value = pcall(redis.call,...)
+        if ok then return value end
+        return {err=tostring(value)}
+    end
+end
+local env = {
+    KEYS=input.keys, ARGV=input.argv, redis=redis, cjson=json,
+    math=math, table=table, string=string, tostring=tostring, tonumber=tonumber,
+    type=type, pairs=pairs, ipairs=ipairs, select=select, next=next, unpack=unpack,
+    assert=assert, error=error, pcall=pcall, xpcall=xpcall, setmetatable=setmetatable,
+    print=function(...) redis.log(0,...) end
+}
+local modules={}
+local function run(path)
+    local unit=assert(request.sources[path],'missing source '..path)
+    assert(unit.text:byte(1)~=27,'binary Lua chunks are disabled')
+    local chunk=assert(loadstring(unit.text,'@'..unit.path))
+    return setfenv(chunk,env)()
+end
+function env.require(name)
+    local path=assert(request.modules[name],'module not in static imports: '..name)
+    if modules[name]==nil then
+        modules[name]=true
+        modules[name]=run(path) or true
+    end
+    return modules[name]
+end
+-- EmmyLua may shorten source-root paths. Always register the editor's absolute line locations too.
+local mob=package.loaded.mobdebug
+if mob then
+    for _,bp in ipairs(request.breakpoints) do mob.setbreakpoint(bp.path,bp.line) end
+    local previous = mob.linemap
+    local internal = {
+        [(base..'/launch.lua'):lower()] = true,
+        [(base..'/redis_local.lua'):lower()] = true
+    }
+    -- 正常返回及异常展开时，Step Over 也可能落回启动器。内部行不再上报为暂停位置。
+    mob.linemap = function(line, source)
+        local file = source:gsub('^@',''):gsub('\\','/'):lower()
+        if internal[file] then return nil end
+        if previous then return previous(line,source) end
+        return line
+    end
+end
+local ok,result=xpcall(function() return run(input.script) end,debug.traceback)
+local encoded,payload=pcall(json.encode,{success=ok,result=result,writes=writes,logs=logs,db=db})
+if not encoded then payload=json.encode({success=false,result=tostring(payload)}) end
+assert(link:send(payload..'\n'))
+link:close()

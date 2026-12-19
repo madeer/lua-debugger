@@ -1,0 +1,10 @@
+{
+  "fields": {
+    "customer": {"label": "Customer", "default": "guest"},
+    "item": {"label": "Product", "default": "tea", "options": {"tea": "Tea", "coffee": "Coffee"}},
+    "quantity": {"label": "Units", "default": "2"},
+    "ttl": {"label": "Expiry", "default": "600"},
+    "page": {"label": "Page", "default": "home"},
+    "step": {"default": "1"}
+  }
+}
