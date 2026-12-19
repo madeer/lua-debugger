@@ -1,15 +1,15 @@
 # Lua Snapshot Debugger
 
-> English documentation: [README.en.md](README.en.md). The latest verified plugin package is available in the [v0.2.7 Release](https://github.com/madeer/lua-debugger/releases/tag/v0.2.7).
+> English documentation: [README.en.md](README.en.md). The latest verified plugin package is available in the [v0.2.8 Release](https://github.com/madeer/lua-debugger/releases/tag/v0.2.8).
 
 在 IntelliJ IDEA 中调试 Redis Lua。打开脚本，填写自动生成的表单，预览 KEYS 和 ARGV，在原文件打断点，查看返回值与数据变化。
 
-当前版本为 Windows x64 预览版，面向 IntelliJ IDEA 2025.3（253.*）和 EmmyLua 1.4.23。压缩包内提供 Lua 5.1、LuaSocket 和 lua-cjson。运行插件不依赖 Python、Docker、外部 Lua 或特定 Java 项目。
+当前版本为 Windows x64 预览版，目标兼容 IntelliJ IDEA 2025.3 及以上（build 253+，JBR 21 或更高版本）。已在 IntelliJ IDEA 2025.3.1 和 EmmyLua 1.4.23 上验证。插件依赖 EmmyLua 的调试 API，其他 EmmyLua 版本需单独验证。压缩包内提供 Lua 5.1、LuaSocket 和 lua-cjson。运行插件不依赖 Python、Docker、外部 Lua 或特定 Java 项目。
 
 ## 安装与第一次调试
 
 1. 在 IDEA 的 **Settings → Plugins** 安装或启用 **EmmyLua**（插件 ID 为 `com.tang`）。
-2. 选择齿轮菜单中的 **Install Plugin from Disk**，打开 `lua-snapshot-debugger-0.2.7.zip`，如提示则重启。
+2. 选择齿轮菜单中的 **Install Plugin from Disk**，打开 `lua-snapshot-debugger-0.2.8.zip`，如提示则重启。
 3. 在 IDEA 中直接打开仓库的 [examples](examples) 文件夹作为项目。在 [cart.lua](examples/cart.lua) 的 `local after = ...` 行打断点。右键选择 **Debug Redis Lua…**，也可以从 **View → Tool Windows → Lua Debugger** 打开。
 4. 选择 **离线 · 空快照**。点击 **运行**，应看到结果 `[0,2]`，以及 `cart:guest` 的字段与 TTL 变化。点击 **Debug**，插件会跳过启动暂停及其源码展示，直到命中业务断点或执行结束。启动阶段的内部调用栈不显示。F7 进入函数，F8 执行到下一条语句，F9 继续。请同时只开一个 EmmyLua MobDebug 会话，默认端口为 8172。
 5. 用 **另存** 保存参数，用 **载入** 打开用例。保存文件含用户填写的 Key 和参数，可能涉及敏感数据。建议用 `*.local.json` 命名并保存在本机。用例只包含脚本路径和参数，不含连接或密码。
@@ -98,7 +98,7 @@ project/
 
 ## 从源码构建
 
-使用 Windows x64、PowerShell 7 和带 javac 的 IDEA 2025.3 JBR 21。EmmyLua 的目录应包含 lib 子目录。
+构建和验证基线为 Windows x64、PowerShell 7、IntelliJ IDEA 2025.3.1 JBR 21 和 EmmyLua 1.4.23。发布包声明兼容 IntelliJ IDEA 2025.3 及以上（build 253+）。EmmyLua 的目录应包含 lib 子目录。
 
 ```powershell
 ./build.ps1 -Idea 'C:\Tools\IntelliJ IDEA 2025.3' -Emmy 'C:\Tools\IntelliJ-EmmyLua'

@@ -1,10 +1,10 @@
 <idea-plugin>
   <id>dev.luasnapshot.debugger</id>
   <name>Lua Snapshot Debugger</name>
-  <version>0.2.7</version>
+  <version>0.2.8</version>
   <vendor>Lua Snapshot</vendor>
-  <idea-version since-build="242"/>
-  <description>Debug Redis Lua scripts in IntelliJ IDEA with offline execution, Redis snapshot debugging, and real Redis read/write modes. Generate KEYS and ARGV forms from scripts, set breakpoints in the original Lua source, and inspect return values and data changes. Windows x64 only. Requires EmmyLua 1.4.23.</description>
+  <idea-version since-build="253"/>
+  <description>Debug Redis Lua scripts in IntelliJ IDEA with offline execution, Redis snapshot debugging, and real Redis read/write modes. Generate KEYS and ARGV forms from scripts, set breakpoints in the original Lua source, and inspect return values and data changes. Windows x64 only. Targets IntelliJ IDEA 2025.3+ (build 253+) and is verified with EmmyLua 1.4.23.</description>
   <depends>com.intellij.modules.platform</depends>
   <depends>com.tang</depends>
   <extensions defaultExtensionNs="com.intellij">
