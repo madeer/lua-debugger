@@ -3,6 +3,8 @@ package dev.luasnapshot;
 import com.intellij.openapi.application.*;
 import com.intellij.openapi.project.ProjectManager;
 import java.util.*;
+import java.nio.file.Path;
+import javax.swing.*;
 
 /** 在隔离 IDEA 实例中覆盖配置持久化和 Swing 下拉框的刷新事件。 */
 public final class ProfileUiChecks implements ApplicationStarter {
@@ -40,7 +42,79 @@ public final class ProfileUiChecks implements ApplicationStarter {
                     System.out.println("PROFILE UI OK: saved/edited/deleted, null selection, offline and mode retention");
                 }finally{panel.dispose();}
             });
+            checkScriptSearch();
             System.exit(0);
         }catch(Throwable e){e.printStackTrace();System.exit(1);}
+    }
+
+    /** 在真实下拉框上复现输入通知重入，并跨 EDT 事件检查过滤后的文本和光标。 */
+    private static void checkScriptSearch() throws Exception {
+        DebugPanel[] holder = new DebugPanel[1];
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new DebugPanel(ProjectManager.getInstance().getDefaultProject());
+            holder[0] = panel;
+            try {
+                var root = Path.of(System.getProperty("java.io.tmpdir"));
+                var scripts = List.of(
+                        new Schema(root, "cart.lua", "购物车", List.of(), List.of(), List.of(), false),
+                        new Schema(root, "catalog.lua", "商品", List.of(), List.of("qty"),
+                                List.of(new Schema.Field("qty", "数量", "", "1", 0, Map.of())), false),
+                        new Schema(root, "order.lua", "订单", List.of(), List.of(), List.of(), false));
+                var all = DebugPanel.class.getDeclaredField("allScripts");
+                all.setAccessible(true);
+                @SuppressWarnings("unchecked")
+                List<Schema> allScripts = (List<Schema>) all.get(panel);
+                allScripts.addAll(scripts);
+                var setModel = DebugPanel.class.getDeclaredMethod("setScriptModel", List.class, Schema.class);
+                setModel.setAccessible(true);
+                setModel.invoke(panel, scripts, scripts.getFirst());
+                var editor = (JTextField) panel.scripts.getEditor().getEditorComponent();
+                editor.selectAll();
+                editor.replaceSelection("cat");
+                editor.setCaretPosition(1);
+                editor.replaceSelection("x");
+            } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        });
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                var panel = holder[0];
+                var editor = (JTextField) panel.scripts.getEditor().getEditorComponent();
+                if (!"cxat".equals(editor.getText()) || editor.getCaretPosition() != 2)
+                    throw new AssertionError("筛选覆盖了输入内容或移动了光标: " + editor.getText());
+                if (panel.scripts.getItemCount() != 0) throw new AssertionError("无匹配时未清空候选项");
+                editor.setText("商品");
+            });
+            SwingUtilities.invokeAndWait(() -> {
+                var panel = holder[0];
+                var editor = (JTextField) panel.scripts.getEditor().getEditorComponent();
+                if (!"商品".equals(editor.getText()) || panel.scripts.getItemCount() != 1
+                        || !"catalog.lua".equals(panel.scripts.getItemAt(0).script()))
+                    throw new AssertionError("中文输入未保留或标题筛选错误");
+                editor.setText("");
+            });
+            SwingUtilities.invokeAndWait(() -> {
+                var panel = holder[0];
+                var editor = (JTextField) panel.scripts.getEditor().getEditorComponent();
+                if (!editor.getText().isEmpty() || panel.scripts.getItemCount() != 3)
+                    throw new AssertionError("清空搜索没有恢复候选列表");
+                panel.scripts.setSelectedIndex(1);
+                if (!editor.getText().contains("catalog.lua") || !editor.getText().contains("商品"))
+                    throw new AssertionError("选择脚本后未显示路径与标题");
+                try {
+                    var controls = DebugPanel.class.getDeclaredField("controls");
+                    controls.setAccessible(true);
+                    var input = (JTextField) ((Map<?, ?>) controls.get(panel)).get("qty");
+                    input.setText("42");
+                    // BasicComboBoxUI 在失焦时通过此入口提交编辑器值。
+                    panel.scripts.actionPerformed(new java.awt.event.ActionEvent(editor, 0, "comboBoxEdited"));
+                    var after = ((Map<?, ?>) controls.get(panel)).get("qty");
+                    if (panel.selectedScript() == null || after != input || !"42".equals(input.getText()))
+                        throw new AssertionError("从脚本搜索框切换到参数框后，表单或已填写参数丢失");
+                } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+                System.out.println("SCRIPT SEARCH UI OK: typing, caret, Chinese title, no matches, clear and selection");
+            });
+        } finally {
+            SwingUtilities.invokeAndWait(() -> holder[0].dispose());
+        }
     }
 }

@@ -104,8 +104,10 @@ final class DebugPanel extends JPanel implements Disposable {
     private volatile int epoch;
     private boolean rendering;
     private boolean scriptFilterUpdating;
+    private int scriptFilterRevision;
     private boolean busyState;
     private JTextField scriptSearchEditor;
+    private Schema displayedScript;
 
     private record Choice(String value, String label) {
         @Override public String toString() { return label + "  ·  " + value; }
@@ -373,18 +375,24 @@ final class DebugPanel extends JPanel implements Disposable {
 
     private void configureCombos() {
         scripts.setEditable(true);
-        scripts.setEditor(new javax.swing.plaf.basic.BasicComboBoxEditor() {
+        ComboBoxEditor editor = scripts.getEditor();
+        scripts.setEditor(new ComboBoxEditor() {
+            @Override public Component getEditorComponent() { return editor.getEditorComponent(); }
             @Override public void setItem(Object item) {
-                if (item instanceof Schema s) editor.setText(scriptDisplay(s));
-                else super.setItem(item);
+                // 更新候选项时禁止 Swing 回写搜索文本，以保留输入法组合文字、光标和选区。
+                if (!scriptFilterUpdating) editor.setItem(item instanceof Schema s ? scriptDisplay(s) : item);
             }
+            @Override public Object getItem() { return selectedScript(); }
+            @Override public void selectAll() { editor.selectAll(); }
+            @Override public void addActionListener(ActionListener l) { editor.addActionListener(l); }
+            @Override public void removeActionListener(ActionListener l) { editor.removeActionListener(l); }
         });
         scriptSearchEditor = (JTextField) scripts.getEditor().getEditorComponent();
         scriptSearchEditor.setToolTipText(I18n.t("ui.script.search.tooltip"));
         scriptSearchEditor.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { filterScripts(); }
-            @Override public void removeUpdate(DocumentEvent e) { filterScripts(); }
-            @Override public void changedUpdate(DocumentEvent e) { filterScripts(); }
+            @Override public void insertUpdate(DocumentEvent e) { scheduleScriptFilter(); }
+            @Override public void removeUpdate(DocumentEvent e) { scheduleScriptFilter(); }
+            @Override public void changedUpdate(DocumentEvent e) { scheduleScriptFilter(); }
         });
         scriptSearchEditor.addFocusListener(new FocusAdapter() {
             @Override public void focusGained(FocusEvent e) {
@@ -447,7 +455,13 @@ final class DebugPanel extends JPanel implements Disposable {
             }
         });
 
-        scripts.addActionListener(e -> { if (!rendering && !scriptFilterUpdating) showFields(); });
+        scripts.addActionListener(e -> {
+            if (rendering || scriptFilterUpdating) return;
+            Schema selected = selectedScript();
+            setScriptEditorText(selected == null ? "" : scriptDisplay(selected));
+            // 失焦提交同一个脚本也会触发 ActionEvent，不能因此重建表单、清空参数。
+            if (!Objects.equals(selected, displayedScript)) showFields();
+        });
         connections.addActionListener(e -> profileChanged());
         modes.addActionListener(e -> modeHint());
 
@@ -808,6 +822,7 @@ final class DebugPanel extends JPanel implements Disposable {
 
     private void setScriptEditorText(String text) {
         if (scriptSearchEditor == null) return;
+        ++scriptFilterRevision;
         scriptFilterUpdating = true;
         try {
             scriptSearchEditor.setText(text);
@@ -818,16 +833,29 @@ final class DebugPanel extends JPanel implements Disposable {
     }
 
     private void setScriptModel(List<Schema> items, Schema selected) {
+        updateScriptModel(items, selected);
+        setScriptEditorText(selected == null ? "" : scriptDisplay(selected));
+    }
+
+    private void updateScriptModel(List<Schema> items, Schema selected) {
         scriptFilterUpdating = true;
         try {
             DefaultComboBoxModel<Schema> model = new DefaultComboBoxModel<>();
             items.forEach(model::addElement);
+            model.setSelectedItem(selected);
             scripts.setModel(model);
-            if (selected != null) model.setSelectedItem(selected);
         } finally {
             scriptFilterUpdating = false;
         }
-        setScriptEditorText(selected == null ? "" : scriptDisplay(selected));
+    }
+
+    private void scheduleScriptFilter() {
+        if (scriptFilterUpdating || rendering || disposed) return;
+        int revision = ++scriptFilterRevision;
+        // DocumentListener 通知期间不能替换模型：Swing 配置编辑器时会再次写入同一文档。
+        SwingUtilities.invokeLater(() -> {
+            if (!disposed && revision == scriptFilterRevision) filterScripts();
+        });
     }
 
     private void filterScripts() {
@@ -845,11 +873,10 @@ final class DebugPanel extends JPanel implements Disposable {
         Schema selected = current != null && matches.contains(current)
                 ? current : matches.isEmpty() ? null : matches.getFirst();
 
-        setScriptModel(matches, selected);
-        setScriptEditorText(typedText);
+        updateScriptModel(matches, selected);
         if (!popupWasVisible && scriptSearchEditor.hasFocus() && !matches.isEmpty()) {
             SwingUtilities.invokeLater(() -> {
-                if (scriptSearchEditor.hasFocus() && !scripts.isPopupVisible()) scripts.showPopup();
+                if (!disposed && scriptSearchEditor.hasFocus() && !scripts.isPopupVisible()) scripts.showPopup();
             });
         }
     }
@@ -1050,6 +1077,7 @@ final class DebugPanel extends JPanel implements Disposable {
         tabBar.setDot(2, null);
 
         Schema s = selectedScript();
+        displayedScript = s;
         updateBreakpointBadge(s);
         if (s == null) {
             tabBar.setBadge(0, "");
