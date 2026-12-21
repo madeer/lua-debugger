@@ -19,7 +19,6 @@ Debug Redis Lua scripts in IntelliJ IDEA. The plugin generates `KEYS` / `ARGV` f
 | --- | --- |
 | Operating system | Windows x64 |
 | IntelliJ IDEA | 2024.2–2026.2, builds 242–262 |
-| Java | IDEA's bundled JBR 21 or newer |
 | Current version | 0.3.1 |
 
 ## Quick start
@@ -62,7 +61,7 @@ Use **Save As** and **Load** to store a script path and its parameters. A case m
 
 ## Build from source
 
-The verified build baseline is Windows x64 with IntelliJ IDEA 2025.3.1. The build script uses the IDEA directory you provide and its JBR 21 or newer; other compatible IDEA versions can also be tried:
+The verified build baseline is Windows x64 with IntelliJ IDEA 2025.3.1. The build script uses the IDEA installation directory and SDK you provide; other compatible IDEA versions can also be tried:
 
 ```powershell
 ./build.ps1 -Idea 'C:\Tools\IntelliJ IDEA 2025.3'

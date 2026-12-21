@@ -19,7 +19,6 @@
 | --- | --- |
 | 操作系统 | Windows x64 |
 | IntelliJ IDEA | 2024.2–2026.2，build 242–262 |
-| Java | 使用 IDEA 自带的 JBR 21 或更高版本 |
 | 当前版本 | 0.3.1 |
 
 ## 快速开始
@@ -62,7 +61,7 @@ return count
 
 ## 从源码构建
 
-已验证的构建基线为 Windows x64 和 IntelliJ IDEA 2025.3.1。构建脚本会使用你指定的 IDEA 目录及其 JBR 21 或更高版本，其他兼容范围内的 IDEA 版本也可以尝试：
+已验证的构建基线为 Windows x64 和 IntelliJ IDEA 2025.3.1。构建脚本会使用你指定的 IDEA 安装目录及其 SDK，其他兼容范围内的 IDEA 版本也可以尝试：
 
 ```powershell
 ./build.ps1 -Idea 'C:\Tools\IntelliJ IDEA 2025.3'
