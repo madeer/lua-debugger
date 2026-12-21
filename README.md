@@ -1,14 +1,14 @@
 # Lua Snapshot Debugger
 
-> English documentation: [README.en.md](README.en.md). The latest verified plugin package is available in the [v0.3.0 Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.0).
+> English documentation: [README.en.md](README.en.md). The latest verified plugin package is available in the [v0.3.1 Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.1).
 
 在 IntelliJ IDEA 中调试 Redis Lua。打开脚本，填写自动生成的表单，预览 KEYS 和 ARGV，在原文件打断点，查看返回值与数据变化。
 
-当前版本 0.3.0 为 Windows x64 预览版，目标兼容 IntelliJ IDEA 2024.2 至 2026.2（build 242–262，JBR 21 或更高版本）。插件内置轻量级 Lua 5.1 调试器（支持断点、条件断点、F7/F8/Shift+F8/F9、调用栈、变量与表展开、表达式求值），**无需安装 EmmyLua 或任何第三方 Lua 插件**；若已安装 EmmyLua 等 Lua 语法插件，本插件会自动共存并复用其高亮与断点。压缩包内提供 Lua 5.1、LuaSocket 和 lua-cjson。运行插件不依赖 Python、Docker、外部 Lua 或特定 Java 项目。
+当前版本 0.3.1 为 Windows x64 预览版，目标兼容 IntelliJ IDEA 2024.2 至 2026.2（build 242–262，JBR 21 或更高版本）。插件内置轻量级 Lua 5.1 调试器（支持断点、条件断点、F7/F8/Shift+F8/F9、调用栈、变量与表展开、表达式求值），**无需安装 EmmyLua 或任何第三方 Lua 插件**；若已安装 EmmyLua 等 Lua 语法插件，本插件会自动共存并复用其高亮与断点。压缩包内提供 Lua 5.1、LuaSocket 和 lua-cjson。运行插件不依赖 Python、Docker、外部 Lua 或特定 Java 项目。
 
 ## 安装与第一次调试
 
-1. 在 IDEA 的 **Settings → Plugins** 中，选择齿轮菜单的 **Install Plugin from Disk**，打开 `lua-snapshot-debugger-0.3.0.zip`，如提示则重启（无需预先安装 EmmyLua；如需 Lua 语法高亮，可按需自选任意 Lua 语法插件）。
+1. 在 IDEA 的 **Settings → Plugins** 中，选择齿轮菜单的 **Install Plugin from Disk**，打开 `lua-snapshot-debugger-0.3.1.zip`，如提示则重启（无需预先安装 EmmyLua；如需 Lua 语法高亮，可按需自选任意 Lua 语法插件）。
 2. 在 IDEA 中直接打开仓库的 [examples](examples) 文件夹作为项目。在 [cart.lua](examples/cart.lua) 的 `local after = ...` 行打断点。右键选择 **Debug Redis Lua…**，也可以从 **View → Tool Windows → Lua Debugger** 打开。
 3. 选择 **离线 · 空快照**。点击 **运行**，应看到结果 `[0,2]`，以及 `cart:guest` 的字段与 TTL 变化。点击 **Debug**，插件使用内置调试器并分配动态本机端口，直接执行至业务断点或执行结束（不展示启动器内部调用栈）。支持 F7 进入函数、F8 单步跳过、Shift+F8 跳出函数、F9 继续、条件断点、变量展开及表达式求值。
 4. 用 **另存** 保存参数，用 **载入** 打开用例。保存文件含用户填写的 Key 和参数，可能涉及敏感数据。建议用 `*.local.json` 命名并保存在本机。用例只包含脚本路径和参数，不含连接或密码。

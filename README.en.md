@@ -2,11 +2,11 @@
 
 Debug Redis Lua scripts in IntelliJ IDEA. The plugin generates a form for `KEYS` and `ARGV`, lets you set breakpoints in the original Lua source, and shows return values and data changes.
 
-Version 0.3.0 is a Windows x64 preview release targeting IntelliJ IDEA 2024.2 through 2026.2 (builds 242–262, JBR 21 or newer). It includes a self-contained Lua 5.1 debugger (source breakpoints, conditional breakpoints, Step Into/Over/Out, call stack, variable/table inspection, and expression evaluation) with **no EmmyLua or third-party Lua plugin required**. If EmmyLua or another Lua syntax plugin is installed, this plugin coexists cleanly and reuses its highlighting and breakpoints. The distribution includes Lua 5.1, LuaSocket, and lua-cjson, so it does not require Python, Docker, an external Lua installation, or a Java project.
+Version 0.3.1 is a Windows x64 preview release targeting IntelliJ IDEA 2024.2 through 2026.2 (builds 242–262, JBR 21 or newer). It includes a self-contained Lua 5.1 debugger (source breakpoints, conditional breakpoints, Step Into/Over/Out, call stack, variable/table inspection, and expression evaluation) with **no EmmyLua or third-party Lua plugin required**. If EmmyLua or another Lua syntax plugin is installed, this plugin coexists cleanly and reuses its highlighting and breakpoints. The distribution includes Lua 5.1, LuaSocket, and lua-cjson, so it does not require Python, Docker, an external Lua installation, or a Java project.
 
 ## Install and run the first script
 
-1. In **Settings → Plugins**, choose **Install Plugin from Disk** from the gear menu and select `lua-snapshot-debugger-0.3.0.zip` (no EmmyLua required; install any Lua syntax plugin if you also want syntax highlighting).
+1. In **Settings → Plugins**, choose **Install Plugin from Disk** from the gear menu and select `lua-snapshot-debugger-0.3.1.zip` (no EmmyLua required; install any Lua syntax plugin if you also want syntax highlighting).
 2. Open the [examples](examples) directory as an IDEA project. In [cart.lua](examples/cart.lua), set a breakpoint on the `local after = ...` line.
 3. Right-click the Lua file and choose **Debug Redis Lua…**, or open **View → Tool Windows → Lua Debugger**.
 4. Select **Offline · Empty Snapshot** and click **Run**. The sample returns `[0,2]` and shows the changed fields and TTL for `cart:guest`. Click **Debug** to stop at a business breakpoint using the built-in debugger (dynamic loopback port). Use F7 to step into, F8 to step over, Shift+F8 to step out, and F9 to continue.
