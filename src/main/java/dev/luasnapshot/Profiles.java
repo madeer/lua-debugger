@@ -1,15 +1,21 @@
 package dev.luasnapshot;
 
 import com.intellij.credentialStore.CredentialAttributes;
+import com.intellij.icons.AllIcons;
 import com.intellij.ide.passwordSafe.PasswordSafe;
 import com.intellij.ide.util.PropertiesComponent;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.ui.components.JBTextField;
 import com.intellij.util.ui.FormBuilder;
+import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.UIUtil;
 import com.google.gson.*;
-import javax.swing.*;
+import java.awt.*;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
+import javax.swing.*;
 
 final class Profiles {
     static final String OFFLINE="离线 · 空快照";
@@ -62,6 +68,9 @@ final class Profiles {
         final JCheckBox cluster=new JCheckBox("Redis Cluster"),tls=new JCheckBox("TLS · 验证服务器证书");
         final JCheckBox clear=new JCheckBox("清除已保存的密码");
         final Named previous;
+        private final WorkbenchUi.PillButton testBtn=new WorkbenchUi.PillButton("测试连接",AllIcons.RunConfigurations.TestState.Run,WorkbenchUi.PillButton.Kind.OUTLINE);
+        private final JLabel testStatus=new JLabel();
+        private volatile boolean testing;
         Editor(Project project,Named previous) {
             super(project);
             this.previous=previous;
@@ -77,18 +86,86 @@ final class Profiles {
             clear.setVisible(previous!=null);
             nodes.getEmptyText().setText("localhost:6379");
             user.getEmptyText().setText("可选");
+            testStatus.setFont(WorkbenchUi.uiFont(-1,false));
+            testBtn.addActionListener(e->runInlineTest());
             setOKButtonText("保存");
             init();
         }
+        private static JLabel helper(String text) {
+            JLabel l=new JLabel(text);
+            l.setFont(JBUI.Fonts.smallFont());
+            l.setForeground(UIUtil.getContextHelpForeground());
+            return l;
+        }
         @Override protected JComponent createCenterPanel() {
-            return FormBuilder.createFormBuilder().addLabeledComponent("名称",name)
+            JPanel flags=new JPanel(new FlowLayout(FlowLayout.LEADING,JBUI.scale(10),0));
+            flags.setOpaque(false);
+            flags.add(cluster);
+            flags.add(tls);
+
+            JPanel testRow=new JPanel(new BorderLayout(JBUI.scale(8),0));
+            testRow.setOpaque(false);
+            testRow.add(testBtn,BorderLayout.WEST);
+            testRow.add(testStatus,BorderLayout.CENTER);
+
+            return FormBuilder.createFormBuilder()
+                    .addLabeledComponent("名称",name)
                     .addLabeledComponent("节点",nodes)
-                    .addComponent(new JLabel("集群请列出全部主节点 host:port，用逗号分隔"))
-                    .addComponent(cluster).addComponent(tls)
-                    .addLabeledComponent("用户名",user).addLabeledComponent("密码",password)
-                    .addComponent(new JLabel("密码保存在 IDEA Password Safe。编辑时留空沿用原密码。"))
-                    .addComponent(clear).addSeparator()
-                    .addComponent(new JLabel("建议使用只读账号。只有测试、运行和调试会访问 Redis。")).getPanel();
+                    .addComponentToRightColumn(helper("集群请列出全部主节点 host:port，用逗号分隔"))
+                    .addComponentToRightColumn(flags)
+                    .addLabeledComponent("用户名",user)
+                    .addLabeledComponent("密码",password)
+                    .addComponentToRightColumn(helper("密码保存在 IDEA Password Safe。编辑时留空沿用原密码。"))
+                    .addComponentToRightColumn(clear)
+                    .addVerticalGap(6)
+                    .addComponentToRightColumn(testRow)
+                    .addSeparator(8)
+                    .addComponent(helper("建议使用只读账号。只有测试、运行和调试会访问 Redis。"))
+                    .getPanel();
+        }
+        private void runInlineTest() {
+            if(testing) return;
+            try {
+                setErrorText(null);
+                Snapshots.Profile p=new Snapshots.Profile(nodes.getText().strip(),user.getText().strip(),cluster.isSelected(),tls.isSelected());
+                p.endpoints();
+                char[] entered=password.getPassword();
+                String typedPass=entered.length==0?null:new String(entered);
+                if(previous!=null && !p.equals(previous.profile) && !clear.isSelected() && typedPass==null) {
+                    setErrorText("目标地址或认证配置已改变，请先输入密码或勾选清除后再测试。");
+                    return;
+                }
+                boolean useSaved=previous!=null && typedPass==null && !clear.isSelected();
+                testing=true;
+                testBtn.setEnabled(false);
+                testStatus.setForeground(UIUtil.getContextHelpForeground());
+                testStatus.setText("正在测试 PING…");
+                long start=System.nanoTime();
+                var app=ApplicationManager.getApplication();
+                app.executeOnPooledThread(()->{
+                    try {
+                        String pw=useSaved?previous.password():typedPass;
+                        Snapshots.ping(p,pw);
+                        long ms=Math.max(1L,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start));
+                        app.invokeLater(()->{
+                            testing=false;
+                            testBtn.setEnabled(true);
+                            testStatus.setForeground(WorkbenchUi.SUCCESS_FG);
+                            testStatus.setText("PING 成功 ("+ms+" ms)");
+                        });
+                    } catch(Exception ex) {
+                        String msg=ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage();
+                        app.invokeLater(()->{
+                            testing=false;
+                            testBtn.setEnabled(true);
+                            testStatus.setForeground(WorkbenchUi.DANGER_FG);
+                            testStatus.setText("连接失败："+msg);
+                        });
+                    }
+                });
+            } catch(IllegalArgumentException ex) {
+                setErrorText(ex.getMessage());
+            }
         }
         Named value(){
             String n=name.getText().strip();

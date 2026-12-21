@@ -143,6 +143,66 @@ final class Session implements AutoCloseable {
         } catch(IOException ignored) {}
     }
 
+    record FieldDiff(String name, String before, String after, Kind kind) {
+        enum Kind { ADDED, MODIFIED, REMOVED }
+    }
+    record KeyDiff(String key, String type, FieldDiff.Kind kind, List<FieldDiff> changes) {}
+    record Report(boolean success, boolean live, String sourceName, long elapsedMs,
+                  long hits, int totalKeys, int writes, String returnValue, String error,
+                  List<KeyDiff> diffs, String logsJson, int logCount, String rawText) {}
+
+    static Report analyze(Request request, JsonObject reply, String sourceName, long elapsedMs) {
+        boolean success = reply.has("success") && reply.get("success").getAsBoolean();
+        long hits = request.db.values().stream().filter(v -> v.ttl() != -2).count();
+        int writes = reply.has("writes") && reply.get("writes").isJsonPrimitive() ? reply.get("writes").getAsInt() : 0;
+        String returnValue = success ? JSON.toJson(reply.get("result")) : "";
+        String error = success ? "" : (reply.has("result") ? reply.get("result").getAsString() : "未知错误");
+        List<KeyDiff> diffs = new ArrayList<>();
+        if (success && !request.live && reply.has("db") && reply.get("db").isJsonObject()) {
+            JsonObject after = reply.getAsJsonObject("db");
+            for (var entry : request.db.entrySet()) {
+                String k = entry.getKey();
+                JsonObject before = JSON.toJsonTree(entry.getValue()).getAsJsonObject();
+                JsonObject next = after.getAsJsonObject(k);
+                if (next == null || before.equals(next)) continue;
+                List<FieldDiff> changes = new ArrayList<>();
+                addDiff(changes, "TTL (ms)", before.get("ttl"), next.get("ttl"));
+                addDiff(changes, "String", before.get("value"), next.get("value"));
+                JsonObject a = before.getAsJsonObject("fields"), b = next.getAsJsonObject("fields");
+                Set<String> fieldNames = new TreeSet<>(a.keySet());
+                fieldNames.addAll(b.keySet());
+                for (String name : fieldNames) addDiff(changes, name, a.get(name), b.get(name));
+                if (changes.isEmpty()) continue;
+                boolean existedBefore = before.has("ttl") && before.get("ttl").getAsLong() != -2;
+                boolean existsAfter = next.has("ttl") && next.get("ttl").getAsLong() != -2;
+                FieldDiff.Kind keyKind = !existedBefore && existsAfter ? FieldDiff.Kind.ADDED
+                        : existedBefore && !existsAfter ? FieldDiff.Kind.REMOVED : FieldDiff.Kind.MODIFIED;
+                String type = next.has("type") && !next.get("type").isJsonNull() && !"none".equals(next.get("type").getAsString())
+                        ? next.get("type").getAsString().toUpperCase(Locale.ROOT)
+                        : (!b.isEmpty() || !a.isEmpty() ? "HASH" : "STRING");
+                diffs.add(new KeyDiff(k, type, keyKind, List.copyOf(changes)));
+            }
+        }
+        String logsJson = "";
+        int logCount = 0;
+        if (reply.has("logs") && reply.get("logs").isJsonArray()) {
+            JsonArray arr = reply.getAsJsonArray("logs");
+            logCount = arr.size();
+            if (logCount > 0) logsJson = PRETTY.toJson(arr);
+        }
+        String raw = (sourceName) + (request.live ? " · 真实远程读写\n\n" : "  ·  命中 " + hits + "/" + request.db.size() + "  ·  本地执行\n\n") + report(request, reply);
+        return new Report(success, request.live, sourceName, elapsedMs, hits, request.db.size(), writes,
+                returnValue, error, List.copyOf(diffs), logsJson, logCount, raw);
+    }
+
+    private static void addDiff(List<FieldDiff> out, String field, JsonElement a, JsonElement b) {
+        boolean missingA = a == null || a.isJsonNull();
+        boolean missingB = b == null || b.isJsonNull();
+        if ((missingA && missingB) || Objects.equals(a, b) || out.size() >= 500) return;
+        FieldDiff.Kind kind = missingA ? FieldDiff.Kind.ADDED : missingB ? FieldDiff.Kind.REMOVED : FieldDiff.Kind.MODIFIED;
+        out.add(new FieldDiff(field, missingA ? "∅" : a.toString(), missingB ? "∅" : b.toString(), kind));
+    }
+
     static String report(Request request,JsonObject reply) {
         if(request.live) return "真实 Redis 读写 · 已执行的写入不会自动回滚\n\n"+
                 (reply.get("success").getAsBoolean()?"返回值\n"+JSON.toJson(reply.get("result")):"Lua error\n"+reply.get("result").getAsString())+
