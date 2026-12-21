@@ -2,7 +2,8 @@
   [string]$Idea = $env:IDEA_HOME,
   [string]$SampleProject = '',
   [switch]$CheckDebug,
-  [switch]$CheckProfiles
+  [switch]$CheckProfiles,
+  [switch]$CheckSearchPopup
 )
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -43,7 +44,7 @@ Compress-SnapshotFolder $classes "$plugin\lib\lua-snapshot-debugger.jar"
 Invoke-SnapshotJavac src\test\java "$stage\tests" "$classes;$cp"
 & "$jdk\java.exe" -ea "-Dsnapshot.test=true" "-Dfile.encoding=UTF-8" -cp "$stage\tests;$classes;$cp" dev.luasnapshot.Checks (Resolve-Path "$plugin\runtime").Path $SampleProject
 if ($LASTEXITCODE) { throw 'Tests failed' }
-if ($CheckDebug -or $CheckProfiles) {
+if ($CheckDebug -or $CheckProfiles -or $CheckSearchPopup) {
   # 单独组装测试实例（不含任何第三方 Lua 插件），避免将测试启动器或 IDE 配置放入安装包。
   $box = [IO.Path]::GetFullPath("$PSScriptRoot\$stage\sandbox")
   $testPlugin = "$box\plugins\lua-snapshot-debugger"
@@ -56,14 +57,14 @@ if ($CheckDebug -or $CheckProfiles) {
   $descriptor = [xml](Get-Content "$box\classes\META-INF\plugin.xml" -Raw -Encoding UTF8)
   $starter = $descriptor.CreateElement('appStarter')
   $starter.SetAttribute('id','luaSnapshotCheck')
-  $starter.SetAttribute('implementation',$(if($CheckProfiles){'dev.luasnapshot.ProfileUiChecks'}else{'dev.luasnapshot.DebugChecks'}))
+  $starter.SetAttribute('implementation',$(if($CheckProfiles -or $CheckSearchPopup){'dev.luasnapshot.ProfileUiChecks'}else{'dev.luasnapshot.DebugChecks'}))
   $null = $descriptor.'idea-plugin'.extensions.AppendChild($starter)
   $descriptor.Save("$box\classes\META-INF\plugin.xml")
   Compress-SnapshotFolder "$box\classes" "$testPlugin\lib\lua-snapshot-debugger.jar"
   $launch = (Get-Content "$Idea\product-info.json" -Raw -Encoding UTF8 | ConvertFrom-Json).launch[0]
   $boot = ($launch.bootClassPathJarNames | ForEach-Object { "$Idea\lib\$_" }) -join ';'
   $vm = $launch.additionalJvmArguments | ForEach-Object { $_.Replace('%IDE_HOME%',$Idea) }
-  & "$jdk\java.exe" @vm "--add-opens=java.base/sun.nio.fs=ALL-UNNAMED" "-Didea.home.path=$Idea" "-Djava.awt.headless=true" "-Dsplash=false" `
+  & "$jdk\java.exe" @vm "--add-opens=java.base/sun.nio.fs=ALL-UNNAMED" "-Didea.home.path=$Idea" "-Djava.awt.headless=$((!$CheckSearchPopup).ToString().ToLowerInvariant())" "-Dsplash=false" `
     "-Didea.config.path=$box\config" "-Didea.system.path=$box\system" "-Didea.log.path=$box\log" "-Didea.plugins.path=$box\plugins" `
     -cp $boot com.intellij.idea.Main luaSnapshotCheck "$box\project"
   if ($LASTEXITCODE) { throw "Debug tests failed. See $box\log\idea.log" }

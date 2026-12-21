@@ -375,7 +375,14 @@ final class DebugPanel extends JPanel implements Disposable {
 
     private void configureCombos() {
         scripts.setEditable(true);
-        ComboBoxEditor editor = scripts.getEditor();
+        ComboBoxEditor editor = new javax.swing.plaf.basic.BasicComboBoxEditor() {
+            @Override protected JTextField createEditorComponent() {
+                JBTextField field = new JBTextField();
+                field.setBorder(JBUI.Borders.empty(0, 4));
+                TextComponentEmptyText.setupPlaceholderVisibility(field);
+                return field;
+            }
+        };
         scripts.setEditor(new ComboBoxEditor() {
             @Override public Component getEditorComponent() { return editor.getEditorComponent(); }
             @Override public void setItem(Object item) {
@@ -492,7 +499,10 @@ final class DebugPanel extends JPanel implements Disposable {
     }
 
     private void applyStaticTexts() {
-        if (scriptSearchEditor != null) scriptSearchEditor.setToolTipText(I18n.t("ui.script.search.tooltip"));
+        if (scriptSearchEditor != null) {
+            scriptSearchEditor.setToolTipText(I18n.t("ui.script.search.tooltip"));
+            ((JBTextField) scriptSearchEditor).getEmptyText().setText(I18n.t("ui.script.search.placeholder"));
+        }
         runBtn.setText(I18n.t("ui.run"));
         openBtn.setText(I18n.t("ui.source"));
         openBtn.setToolTipText(I18n.t("ui.source.tooltip"));
@@ -863,7 +873,6 @@ final class DebugPanel extends JPanel implements Disposable {
         String typedText = scriptSearchEditor.getText();
         String query = typedText.strip().toLowerCase(Locale.ROOT);
         Schema current = selectedScript();
-        boolean popupWasVisible = scripts.isPopupVisible();
         List<Schema> matches = allScripts.stream()
                 .filter(s -> query.isEmpty()
                         || projectPath(s).toLowerCase(Locale.ROOT).contains(query)
@@ -874,11 +883,10 @@ final class DebugPanel extends JPanel implements Disposable {
                 ? current : matches.isEmpty() ? null : matches.getFirst();
 
         updateScriptModel(matches, selected);
-        if (!popupWasVisible && scriptSearchEditor.hasFocus() && !matches.isEmpty()) {
-            SwingUtilities.invokeLater(() -> {
-                if (!disposed && scriptSearchEditor.hasFocus() && !scripts.isPopupVisible()) scripts.showPopup();
-            });
-        }
+        // 更换模型会关闭已经展开的下拉框；输入结束后按最新匹配结果恢复，不能依赖旧状态。
+        if (!disposed && scriptSearchEditor.hasFocus() && !matches.isEmpty() && !scripts.isPopupVisible())
+            scripts.showPopup();
+        else if (matches.isEmpty()) scripts.hidePopup();
     }
 
     private int caseIndex(String name) {

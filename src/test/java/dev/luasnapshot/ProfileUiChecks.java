@@ -43,6 +43,7 @@ public final class ProfileUiChecks implements ApplicationStarter {
                 }finally{panel.dispose();}
             });
             checkScriptSearch();
+            if (!java.awt.GraphicsEnvironment.isHeadless()) checkSearchPopup();
             System.exit(0);
         }catch(Throwable e){e.printStackTrace();System.exit(1);}
     }
@@ -115,6 +116,71 @@ public final class ProfileUiChecks implements ApplicationStarter {
             });
         } finally {
             SwingUtilities.invokeAndWait(() -> holder[0].dispose());
+        }
+    }
+
+    /** 使用真实 IDEA 下拉框验证模型刷新后的展开状态，而不是仅检查候选数据。 */
+    private static void checkSearchPopup() throws Exception {
+        DebugPanel[] panel = new DebugPanel[1];
+        JFrame[] window = new JFrame[1];
+        SwingUtilities.invokeAndWait(() -> {
+            panel[0] = new DebugPanel(ProjectManager.getInstance().getDefaultProject());
+            window[0] = new JFrame("Lua script search regression check");
+            window[0].setContentPane(panel[0]);
+            window[0].setSize(720, 640);
+            window[0].setLocationRelativeTo(null);
+            window[0].setVisible(true);
+            try {
+                var root = Path.of(System.getProperty("java.io.tmpdir"));
+                var fixtures = List.of(
+                        new Schema(root, "popup.lua", "弹窗", List.of(), List.of(), List.of(), false),
+                        new Schema(root, "pop_order.lua", "订单", List.of(), List.of(), List.of(), false));
+                var all = DebugPanel.class.getDeclaredField("allScripts");
+                all.setAccessible(true);
+                @SuppressWarnings("unchecked") List<Schema> scripts = (List<Schema>) all.get(panel[0]);
+                scripts.addAll(fixtures);
+                var method = DebugPanel.class.getDeclaredMethod("setScriptModel", List.class, Schema.class);
+                method.setAccessible(true);
+                method.invoke(panel[0], fixtures, fixtures.getFirst());
+                panel[0].scripts.getEditor().getEditorComponent().requestFocusInWindow();
+            } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        });
+        try {
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+            boolean[] focused = {false};
+            while (!focused[0] && System.nanoTime() < deadline) {
+                SwingUtilities.invokeAndWait(() -> focused[0] = panel[0].scripts.getEditor().getEditorComponent().hasFocus());
+                if (!focused[0]) Thread.sleep(20);
+            }
+            if (!focused[0]) throw new AssertionError("搜索框未取得焦点");
+            // 初始下拉框展开时再输入，复现奇偶字符交替关闭的问题。
+            SwingUtilities.invokeAndWait(() -> panel[0].scripts.showPopup());
+            for (String query : List.of("p", "po", "pop", "popu", "pop", "po", "p", "", "missing", "pop")) {
+                SwingUtilities.invokeAndWait(() -> ((JTextField) panel[0].scripts.getEditor().getEditorComponent()).setText(query));
+                SwingUtilities.invokeAndWait(() -> {});
+                SwingUtilities.invokeAndWait(() -> {
+                    var combo = panel[0].scripts;
+                    var editor = (JTextField) combo.getEditor().getEditorComponent();
+                    if (!query.equals(editor.getText())) throw new AssertionError("筛选覆盖搜索文字: " + query);
+                    if (combo.isPopupVisible() == query.equals("missing"))
+                        throw new AssertionError("输入后下拉框展开状态错误: " + query);
+                });
+            }
+            SwingUtilities.invokeAndWait(() -> {
+                var editor = (com.intellij.ui.components.JBTextField) panel[0].scripts.getEditor().getEditorComponent();
+                I18n.setPreference(I18n.Lang.ZH);
+                panel[0].applyLocale();
+                if (!"搜索 Lua 脚本（文件名 / 路径 / 标题）".equals(editor.getEmptyText().getText()))
+                    throw new AssertionError("中文占位提示缺失");
+                I18n.setPreference(I18n.Lang.EN);
+                panel[0].applyLocale();
+                if (!"Search Lua scripts (file name / path / title)".equals(editor.getEmptyText().getText()))
+                    throw new AssertionError("英文占位提示缺失");
+                if (!"pop".equals(editor.getText())) throw new AssertionError("切换提示语覆盖输入文字");
+            });
+            System.out.println("SCRIPT POPUP UI OK: odd/even input, backspace, clear, no match and recovery");
+        } finally {
+            SwingUtilities.invokeAndWait(() -> { panel[0].dispose(); window[0].dispose(); });
         }
     }
 }

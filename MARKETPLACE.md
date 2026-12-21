@@ -12,6 +12,11 @@ The plugin is a Windows x64 preview release targeting IntelliJ IDEA 2024.2 throu
 
 Use offline mode for safe local simulation, snapshot mode to load Redis data into memory before execution, or real Redis mode when you need to inspect live reads and writes. Real Redis mode shows the target connection and KEYS before execution and restricts access to the keys declared by the current script.
 
+## Release notes for 0.3.4
+
+- Fixed script search suggestions closing on alternate keystrokes, including when deleting characters.
+- Added English / Simplified Chinese placeholder text to the script search field.
+
 ## Release notes for 0.3.3
 
 - Fixed errors and text/caret changes while typing in the script search field.
