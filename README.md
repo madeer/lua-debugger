@@ -62,7 +62,7 @@ return count
 
 ## 从源码构建
 
-构建环境为 Windows x64 和 IntelliJ IDEA 2025.3.1（JBR 21 或更高版本）：
+已验证的构建基线为 Windows x64 和 IntelliJ IDEA 2025.3.1。构建脚本会使用你指定的 IDEA 目录及其 JBR 21 或更高版本，其他兼容范围内的 IDEA 版本也可以尝试：
 
 ```powershell
 ./build.ps1 -Idea 'C:\Tools\IntelliJ IDEA 2025.3'

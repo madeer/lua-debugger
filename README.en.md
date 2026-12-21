@@ -62,7 +62,7 @@ Use **Save As** and **Load** to store a script path and its parameters. A case m
 
 ## Build from source
 
-The build baseline is Windows x64 with IntelliJ IDEA 2025.3.1 and JBR 21 or newer:
+The verified build baseline is Windows x64 with IntelliJ IDEA 2025.3.1. The build script uses the IDEA directory you provide and its JBR 21 or newer; other compatible IDEA versions can also be tried:
 
 ```powershell
 ./build.ps1 -Idea 'C:\Tools\IntelliJ IDEA 2025.3'
