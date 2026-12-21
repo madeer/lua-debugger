@@ -8,6 +8,7 @@
   <depends>com.intellij.modules.platform</depends>
   <extensions defaultExtensionNs="com.intellij">
     <toolWindow id="Lua Debugger" anchor="right" factoryClass="dev.luasnapshot.LuaWindow" icon="/icons/lua.svg"/>
+    <applicationConfigurable parentId="tools" id="dev.luasnapshot.settings" displayName="Lua Debugger" instance="dev.luasnapshot.LuaSettings"/>
     <xdebugger.breakpointType implementation="dev.luasnapshot.LuaBreakpointType"/>
     <xdebugger.breakpointType implementation="dev.luasnapshot.LuaExceptionBreakpointType"/>
   </extensions>

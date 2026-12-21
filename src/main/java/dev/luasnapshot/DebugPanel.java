@@ -59,7 +59,6 @@ final class DebugPanel extends JPanel implements Disposable {
     private final WorkbenchUi.PillButton loadBtn = new WorkbenchUi.PillButton("", AllIcons.Actions.MenuOpen, WorkbenchUi.PillButton.Kind.GHOST);
     private final WorkbenchUi.PillButton saveBtn = new WorkbenchUi.PillButton("", AllIcons.Actions.MenuSaveall, WorkbenchUi.PillButton.Kind.GHOST);
     private final WorkbenchUi.PillBadge bpBadge = new WorkbenchUi.PillBadge("", WorkbenchUi.DANGER_BG, WorkbenchUi.DANGER_FG, WorkbenchUi.DANGER_BORDER, false, 8);
-    private final WorkbenchUi.PillButton langBtn = new WorkbenchUi.PillButton("EN", null, WorkbenchUi.PillButton.Kind.GHOST);
 
     // Slim Environment Strip + Collapsible Drawer
     private final WorkbenchUi.RoundedPanel envStrip = new WorkbenchUi.RoundedPanel(new BorderLayout(JBUI.scale(6), 0), 7, WorkbenchUi.CARD_BG, WorkbenchUi.CARD_BORDER);
@@ -158,7 +157,7 @@ final class DebugPanel extends JPanel implements Disposable {
         top.add(hero);
         top.add(Box.createVerticalStrut(JBUI.scale(4)));
 
-        // 2. Micro Utility Strip: Source · Refresh · Load · Save     [● 2 BP] [EN]
+        // 2. Micro Utility Strip: Source · Refresh · Load · Save     [● 2 BP]
         JPanel micro = new JPanel(new BorderLayout(JBUI.scale(4), 0));
         micro.setOpaque(false);
         micro.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -171,12 +170,9 @@ final class DebugPanel extends JPanel implements Disposable {
         micro.add(links, BorderLayout.WEST);
 
         bpBadge.setVisible(false);
-        langBtn.setFont(WorkbenchUi.uiFont(-1, true));
-        langBtn.setBorder(JBUI.Borders.empty(2, 6));
-        JPanel rightMeta = new JPanel(new FlowLayout(FlowLayout.TRAILING, JBUI.scale(4), JBUI.scale(1)));
+        JPanel rightMeta = new JPanel(new FlowLayout(FlowLayout.TRAILING, 0, JBUI.scale(2)));
         rightMeta.setOpaque(false);
         rightMeta.add(bpBadge);
-        rightMeta.add(langBtn);
         micro.add(rightMeta, BorderLayout.EAST);
         top.add(micro);
         top.add(Box.createVerticalStrut(JBUI.scale(5)));
@@ -412,7 +408,6 @@ final class DebugPanel extends JPanel implements Disposable {
         saveBtn.addActionListener(e -> file(false));
         quickTestBtn.addActionListener(e -> test());
         envToggleBtn.addActionListener(e -> toggleEnvDrawer());
-        langBtn.addActionListener(e -> showLanguagePopup(langBtn));
 
         modeBadge.addMouseListener(new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {
@@ -455,22 +450,6 @@ final class DebugPanel extends JPanel implements Disposable {
         copyEvalBtn.addActionListener(copyCli);
     }
 
-    private void showLanguagePopup(Component anchor) {
-        JPopupMenu menu = new JPopupMenu();
-        I18n.Lang current = I18n.preference();
-        addLangOption(menu, I18n.t("ui.lang.en"), I18n.Lang.EN, current);
-        addLangOption(menu, I18n.t("ui.lang.zh"), I18n.Lang.ZH, current);
-        menu.addSeparator();
-        addLangOption(menu, I18n.t("ui.lang.auto"), I18n.Lang.AUTO, current);
-        menu.show(anchor, 0, anchor.getHeight() + JBUI.scale(2));
-    }
-
-    private static void addLangOption(JPopupMenu menu, String label, I18n.Lang lang, I18n.Lang current) {
-        JCheckBoxMenuItem item = new JCheckBoxMenuItem(label, lang == current);
-        item.addActionListener(e -> I18n.setPreference(lang));
-        menu.add(item);
-    }
-
     private void applyStaticTexts() {
         runBtn.setText(I18n.t("ui.run"));
         openBtn.setText(I18n.t("ui.source"));
@@ -482,14 +461,6 @@ final class DebugPanel extends JPanel implements Disposable {
         saveBtn.setText(I18n.t("ui.save"));
         saveBtn.setToolTipText(I18n.t("ui.save.tooltip"));
         bpBadge.setToolTipText(I18n.t("ui.breakpoints.tooltip"));
-
-        langBtn.setText(I18n.isChinese() ? "中文 ▾" : "EN ▾");
-        String currentLabel = switch (I18n.preference()) {
-            case EN -> I18n.t("ui.lang.en");
-            case ZH -> I18n.t("ui.lang.zh");
-            case AUTO -> I18n.t("ui.lang.auto");
-        };
-        langBtn.setToolTipText(I18n.t("ui.lang.tooltip", currentLabel));
 
         modeBadge.setToolTipText(I18n.t("env.mode.tooltip"));
         envSummary.setToolTipText(I18n.t("env.conn.tooltip"));
