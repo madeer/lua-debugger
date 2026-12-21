@@ -1,29 +1,49 @@
 # Lua Snapshot Debugger
 
-Debug Redis Lua scripts in IntelliJ IDEA. The plugin generates a form for `KEYS` and `ARGV`, lets you set breakpoints in the original Lua source, and shows return values and data changes.
+Debug Redis Lua scripts in IntelliJ IDEA. The plugin generates `KEYS` / `ARGV` forms, supports offline execution, Redis snapshots, live Redis debugging, and source-level Lua debugging.
 
-Version 0.3.0 is a Windows x64 preview release targeting IntelliJ IDEA 2024.2 through 2026.2 (builds 242–262, JBR 21 or newer). It includes a self-contained Lua 5.1 debugger (source breakpoints, conditional breakpoints, Step Into/Over/Out, call stack, variable/table inspection, and expression evaluation) with **no EmmyLua or third-party Lua plugin required**. If EmmyLua or another Lua syntax plugin is installed, this plugin coexists cleanly and reuses its highlighting and breakpoints. The distribution includes Lua 5.1, LuaSocket, and lua-cjson, so it does not require Python, Docker, an external Lua installation, or a Java project.
+> 中文文档：[README.md](README.md) · Latest release: [v0.3.1](https://github.com/madeer/lua-debugger/releases/tag/v0.3.1)
 
-## Install and run the first script
+## What it does
 
-1. In **Settings → Plugins**, choose **Install Plugin from Disk** from the gear menu and select `lua-snapshot-debugger-0.3.0.zip` (no EmmyLua required; install any Lua syntax plugin if you also want syntax highlighting).
-2. Open the [examples](examples) directory as an IDEA project. In [cart.lua](examples/cart.lua), set a breakpoint on the `local after = ...` line.
-3. Right-click the Lua file and choose **Debug Redis Lua…**, or open **View → Tool Windows → Lua Debugger**.
-4. Select **Offline · Empty Snapshot** and click **Run**. The sample returns `[0,2]` and shows the changed fields and TTL for `cart:guest`. Click **Debug** to stop at a business breakpoint using the built-in debugger (dynamic loopback port). Use F7 to step into, F8 to step over, Shift+F8 to step out, and F9 to continue.
+- Scans Lua scripts and generates editable `KEYS` / `ARGV` forms
+- Provides Offline, Redis Snapshot, and Real Redis execution modes
+- Includes a built-in Lua 5.1 debugger with breakpoints, conditional breakpoints, stepping, call stack, variables, and expression evaluation
+- Shows return values, logs, and Redis key diffs
+- The workbench UI can switch between English and Simplified Chinese
+- Requires no EmmyLua, third-party Lua plugin, Python, Docker, or external Lua installation
+
+## Compatibility
+
+| Item | Requirement |
+| --- | --- |
+| Operating system | Windows x64 |
+| IntelliJ IDEA | 2024.2–2026.2, builds 242–262 |
+| Java | IDEA's bundled JBR 21 or newer |
+| Current version | 0.3.1 |
+
+## Quick start
+
+1. Download `lua-snapshot-debugger-0.3.1.zip` from the [Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.1), then install it from **Settings → Plugins → Install Plugin from Disk**.
+2. Open the [examples](examples) directory as an IDEA project.
+3. Open [examples/cart.lua](examples/cart.lua), right-click it, and choose **Debug Redis Lua…**. You can also open **View → Tool Windows → Lua Debugger**.
+4. Select **Offline · Empty Snapshot** and click **Run**. The sample returns `[0,2]` and shows the changes to `cart:guest`.
+
+Click **Debug** to use the built-in debugger. Common shortcuts: F7 step into, F8 step over, Shift+F8 step out, and F9 resume.
 
 ## Execution modes
 
-| Mode | Reads | Writes |
-| --- | --- | --- |
-| Offline · Empty Snapshot | Empty local data | Local memory |
-| Redis Snapshot · In-Memory Read/Write | Redis data loaded before execution | Local memory |
-| Real Redis · Remote Read/Write | Live Redis for every command | Immediately to Redis |
+| Mode | Reads | Writes | Use it for |
+| --- | --- | --- | --- |
+| Offline · Empty Snapshot | Empty local data | Local memory | Fast logic checks |
+| Redis Snapshot · In-Memory Read/Write | Redis data loaded before execution | Local memory | Safe reproduction with Redis data |
+| Real Redis · Remote Read/Write | Live Redis for every command | Immediately to Redis | Development environment integration |
 
-Real Redis mode asks for confirmation before each run or debug session and only permits the keys declared by the current script. It does not provide EVAL, transactions, Pub/Sub, server administration commands, or List/Set/ZSet commands. Use an isolated development Redis instance.
+Real Redis mode confirms the connection and `KEYS` before execution and only permits keys declared by the script. Completed writes are not rolled back when a run is stopped, cancelled, or fails. Use an isolated development Redis instance.
 
 ## Script forms and configuration
 
-The plugin scans UTF-8 Lua files for `KEYS`, `ARGV`, and `redis.call`. It also understands comments such as:
+The plugin scans UTF-8 Lua files containing `KEYS`, `ARGV`, or `redis.call`. Comments can provide a title, key names, and argument hints:
 
 ```lua
 -- @title Add item to cart
@@ -34,26 +54,30 @@ local count = redis.call('HINCRBY', KEYS[1], ARGV[1], ARGV[2])
 return count
 ```
 
-For custom forms, put `lua-snapshot.json` in the Lua script root, `.idea`, or a `config` directory. The example configuration is available at [examples/lua-snapshot.json](examples/lua-snapshot.json). A manually entered JSON form is available for scripts whose keys or arguments cannot be inferred automatically.
+For custom options, defaults, or parameter order, add `lua-snapshot.json` to the script directory. See the complete example at [examples/lua-snapshot.json](examples/lua-snapshot.json). Scripts that cannot be inferred automatically can use manually entered `KEYS` / `ARGV` JSON.
 
-## Profiles and saved cases
+## Saved cases
 
-Use **Save As** and **Load** to store a script path and its parameters. A saved case can contain business keys and arguments, so keep `*.local.json` files on the local machine and out of source control. Redis connection passwords are stored by IDEA Password Safe.
+Use **Save As** and **Load** to store a script path and its parameters. A case may contain business keys and sensitive values, so keep `*.local.json` files on the local machine and out of source control. Redis passwords are stored by IDEA Password Safe.
 
 ## Build from source
 
-The build and functional verification baseline is Windows x64 and IntelliJ IDEA 2025.3.1 (JBR 21), with no third-party plugin required.
+The build baseline is Windows x64 with IntelliJ IDEA 2025.3.1 and JBR 21 or newer:
 
 ```powershell
 ./build.ps1 -Idea 'C:\Tools\IntelliJ IDEA 2025.3'
 ```
 
-The script compiles the plugin, runs the offline simulator checks, and creates a ZIP under `dist`. `-CheckDebug` and `-CheckProfiles` run additional checks in an isolated IDEA instance without any third-party Lua plugin.
+The script compiles the plugin, runs offline simulator checks, and creates a ZIP under `dist`. Optional checks:
 
-The bundled native runtime is based on [Lua 5.1.5](https://www.lua.org/ftp/), [LuaSocket 3.1.0](https://github.com/lunarmodules/luasocket/tree/v3.1.0), and [OpenResty lua-cjson](https://github.com/openresty/lua-cjson/tree/2.1.0.14). Their license texts are included in [licenses](licenses).
+- `-CheckDebug` — verify the built-in debugger
+- `-CheckProfiles` — verify the connection profile UI
+- `-SampleProject <path>` — scan an additional local project
 
-## Scope and limitations
+## Notes and limitations
 
-This tool is intended for trusted Lua source. The debugger, Lua interpreter, and native modules are not a security sandbox. Do not expose the debug port to a public network. Real Redis execution is not atomic: another client can change data while execution is paused, and stopping or cancelling a run does not roll back writes that already completed.
+- Use only trusted Lua source; the debugger and Lua runtime are not a security sandbox.
+- Real Redis execution is not atomic. Other clients may change data while execution is paused.
+- Real mode supports common String, Hash, and expiration commands. It does not support EVAL, transactions, Pub/Sub, server administration commands, or List / Set / ZSet.
 
-For the Chinese guide, see [README.md](README.md).
+See the [Chinese quick-start guide](docs/快速上手.md) for more details. Third-party license texts are in [licenses](licenses).

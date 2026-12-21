@@ -424,7 +424,7 @@ final class LuaDebugProcess extends XDebugProcess {
             client.request(req).whenComplete((res, err) -> {
                 if (node.isObsolete()) return;
                 if (err != null) {
-                    node.setErrorMessage("无法获取变量：" + err.getMessage());
+                    node.setErrorMessage(I18n.t("debug.err.vars", err.getMessage()));
                     return;
                 }
                 XValueChildrenList list = new XValueChildrenList();
@@ -483,13 +483,13 @@ final class LuaDebugProcess extends XDebugProcess {
             req.addProperty("expr", expression);
             client.request(req).whenComplete((res, err) -> {
                 if (err != null) {
-                    callback.errorOccurred("求值失败：" + err.getMessage());
+                    callback.errorOccurred(I18n.t("debug.err.eval", err.getMessage()));
                     return;
                 }
                 if (res.has("ok") && res.get("ok").getAsBoolean() && res.has("value")) {
                     callback.evaluated(toValue(res.getAsJsonObject("value")));
                 } else {
-                    callback.errorOccurred(res.has("error") ? res.get("error").getAsString() : "求值失败");
+                    callback.errorOccurred(res.has("error") ? res.get("error").getAsString() : I18n.t("debug.err.evalShort"));
                 }
             });
         }
@@ -608,11 +608,11 @@ final class LuaDebugProcess extends XDebugProcess {
                         client.request(req).whenComplete((res, err) -> {
                             if (callback.isObsolete()) return;
                             if (err != null) {
-                                callback.errorOccurred("读取完整内容失败：" + err.getMessage());
+                                callback.errorOccurred(I18n.t("debug.err.fullValue", err.getMessage()));
                             } else if (res.has("ok") && res.get("ok").getAsBoolean() && res.has("text")) {
                                 callback.evaluated(res.get("text").getAsString());
                             } else {
-                                callback.errorOccurred(res.has("error") ? res.get("error").getAsString() : "读取失败");
+                                callback.errorOccurred(res.has("error") ? res.get("error").getAsString() : I18n.t("debug.err.readShort"));
                             }
                         });
                     }
@@ -637,13 +637,13 @@ final class LuaDebugProcess extends XDebugProcess {
                     req.addProperty("expr", expression.getExpression());
                     client.request(req).whenComplete((res, err) -> {
                         if (err != null) {
-                            callback.errorOccurred("修改变量失败：" + err.getMessage());
+                            callback.errorOccurred(I18n.t("debug.err.setValue", err.getMessage()));
                             return;
                         }
                         if (res.has("ok") && res.get("ok").getAsBoolean()) {
                             callback.valueModified();
                         } else {
-                            callback.errorOccurred(res.has("error") ? res.get("error").getAsString() : "修改变量失败");
+                            callback.errorOccurred(res.has("error") ? res.get("error").getAsString() : I18n.t("debug.err.setShort"));
                         }
                     });
                 }
@@ -668,7 +668,7 @@ final class LuaDebugProcess extends XDebugProcess {
             client.request(req).whenComplete((res, err) -> {
                 if (node.isObsolete()) return;
                 if (err != null) {
-                    node.setErrorMessage("无法展开表：" + err.getMessage());
+                    node.setErrorMessage(I18n.t("debug.err.expand", err.getMessage()));
                     return;
                 }
                 int total = res.has("total") ? res.get("total").getAsInt() : 0;

@@ -56,12 +56,12 @@ final class IdeaDebug {
                             try {
                                 return new LuaDebugProcess(debugSession, runtime, session);
                             } catch (IOException e) {
-                                throw new ExecutionException("无法启动内置 Lua 调试器：" + e.getMessage(), e);
+                                throw new ExecutionException(I18n.t("debug.err.start", e.getMessage()), e);
                             }
                         }
                     });
         } catch (ExecutionException e) {
-            throw new IllegalStateException("无法启动 Lua 调试会话：" + e.getMessage(), e);
+            throw new IllegalStateException(I18n.t("debug.err.session", e.getMessage()), e);
         }
     }
 }

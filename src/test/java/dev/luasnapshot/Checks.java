@@ -43,6 +43,7 @@ public final class Checks {
         checkConfigDiscovery();
         NestedConfigChecks.main(new String[0]);
         LiveChecks.check(runtime);
+        checkI18n();
         if(args.length>1 && !args[1].isBlank()){
             var external=Schema.scan(Path.of(args[1]));
             int count=0;
@@ -113,13 +114,36 @@ public final class Checks {
             });
             var profile=new Snapshots.Profile("127.0.0.1:"+seed.getLocalPort(),"",true,false);
             try { Snapshots.read(profile,null,List.of("example"));throw new AssertionError(); }
-            catch(IOException expected){assert expected.getMessage().contains("主节点");}
+            catch(IOException expected){assert expected.getMessage().contains("master node") || expected.getMessage().contains("主节点"):expected.getMessage();}
             responder.get(5,TimeUnit.SECONDS);
             other.setSoTimeout(200);
             try(var unexpected=other.accept()){throw new AssertionError("connected to unlisted address");}
             catch(SocketTimeoutException expected){}
         }
         System.out.println("Unlisted cluster redirect rejected OK");
+    }
+    static void checkI18n() {
+        assert I18n.preference() == I18n.Lang.EN : "Default language must be EN";
+        assert !I18n.isChinese();
+        Set<String> en = I18n.englishKeys();
+        Set<String> zh = I18n.chineseKeys();
+        assert !en.isEmpty() && en.equals(zh) : "EN/ZH key mismatch: enOnly=" + diffKeys(en, zh) + " zhOnly=" + diffKeys(zh, en);
+        assert I18n.t("tab.params").equals("Params");
+        I18n.setPreference(I18n.Lang.ZH);
+        try {
+            assert I18n.isChinese();
+            assert I18n.t("tab.params").equals("参数");
+            assert I18n.t("redis.err.redirectUnlisted", "127.0.0.1:6379").contains("主节点");
+        } finally {
+            I18n.setPreference(I18n.Lang.EN);
+        }
+        assert I18n.t("redis.err.redirectUnlisted", "127.0.0.1:6379").contains("master node");
+        System.out.println("I18n default EN, ZH switch, and " + en.size() + " key parity OK");
+    }
+    private static Set<String> diffKeys(Set<String> a, Set<String> b) {
+        Set<String> diff = new TreeSet<>(a);
+        diff.removeAll(b);
+        return diff;
     }
     static void checkModules(Path runtime) throws Exception {
         var dir=Files.createTempDirectory("lua-test-");

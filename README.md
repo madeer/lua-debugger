@@ -1,21 +1,49 @@
 # Lua Snapshot Debugger
 
-> English documentation: [README.en.md](README.en.md). The latest verified plugin package is available in the [v0.3.0 Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.0).
+在 IntelliJ IDEA 中调试 Redis Lua：自动生成 `KEYS` / `ARGV` 参数表单，支持离线执行、Redis 快照、真实 Redis 调试，以及源码断点、单步和变量查看。
 
-在 IntelliJ IDEA 中调试 Redis Lua。打开脚本，填写自动生成的表单，预览 KEYS 和 ARGV，在原文件打断点，查看返回值与数据变化。
+> English: [README.en.md](README.en.md) · 最新版本：[v0.3.1 Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.1)
 
-当前版本 0.3.0 为 Windows x64 预览版，目标兼容 IntelliJ IDEA 2024.2 至 2026.2（build 242–262，JBR 21 或更高版本）。插件内置轻量级 Lua 5.1 调试器（支持断点、条件断点、F7/F8/Shift+F8/F9、调用栈、变量与表展开、表达式求值），**无需安装 EmmyLua 或任何第三方 Lua 插件**；若已安装 EmmyLua 等 Lua 语法插件，本插件会自动共存并复用其高亮与断点。压缩包内提供 Lua 5.1、LuaSocket 和 lua-cjson。运行插件不依赖 Python、Docker、外部 Lua 或特定 Java 项目。
+## 主要能力
 
-## 安装与第一次调试
+- 自动扫描 Lua 脚本并生成 `KEYS` / `ARGV` 表单
+- 离线、Redis 快照、真实 Redis 三种执行模式
+- 内置 Lua 5.1 调试器：断点、条件断点、单步、调用栈、变量展开和表达式求值
+- 查看返回值、日志和 Redis Key 数据变化
+- 工作台支持 English / 简体中文切换
+- 不依赖 EmmyLua、其他 Lua 插件、Python、Docker 或外部 Lua
 
-1. 在 IDEA 的 **Settings → Plugins** 中，选择齿轮菜单的 **Install Plugin from Disk**，打开 `lua-snapshot-debugger-0.3.0.zip`，如提示则重启（无需预先安装 EmmyLua；如需 Lua 语法高亮，可按需自选任意 Lua 语法插件）。
-2. 在 IDEA 中直接打开仓库的 [examples](examples) 文件夹作为项目。在 [cart.lua](examples/cart.lua) 的 `local after = ...` 行打断点。右键选择 **Debug Redis Lua…**，也可以从 **View → Tool Windows → Lua Debugger** 打开。
-3. 选择 **离线 · 空快照**。点击 **运行**，应看到结果 `[0,2]`，以及 `cart:guest` 的字段与 TTL 变化。点击 **Debug**，插件使用内置调试器并分配动态本机端口，直接执行至业务断点或执行结束（不展示启动器内部调用栈）。支持 F7 进入函数、F8 单步跳过、Shift+F8 跳出函数、F9 继续、条件断点、变量展开及表达式求值。
-4. 用 **另存** 保存参数，用 **载入** 打开用例。保存文件含用户填写的 Key 和参数，可能涉及敏感数据。建议用 `*.local.json` 命名并保存在本机。用例只包含脚本路径和参数，不含连接或密码。
+## 兼容性
 
-## 为自己的项目配置表单
+| 项目 | 要求 |
+| --- | --- |
+| 操作系统 | Windows x64 |
+| IntelliJ IDEA | 2024.2–2026.2，build 242–262 |
+| Java | 使用 IDEA 自带的 JBR 21 或更高版本 |
+| 当前版本 | 0.3.1 |
 
-无需配置即可扫描带有 KEYS、ARGV 或 redis.call 的 UTF-8 Lua 文件。识别常量下标、简单局部变量赋值和以下格式的注释。
+## 快速开始
+
+1. 从 [Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.1) 下载 `lua-snapshot-debugger-0.3.1.zip`，在 **Settings → Plugins → Install Plugin from Disk** 中安装。
+2. 用 IDEA 打开 [examples](examples) 目录。
+3. 打开 [examples/cart.lua](examples/cart.lua)，右键选择 **Debug Redis Lua…**，或打开 **View → Tool Windows → Lua Debugger**。
+4. 选择 **离线 · 空快照**，点击 **运行**。示例会返回 `[0,2]`，并显示 `cart:guest` 的数据变化。
+
+点击 **Debug** 可进入内置调试器。常用快捷键：F7 进入、F8 跳过、Shift+F8 跳出、F9 继续。
+
+## 执行模式
+
+| 模式 | 读取 | 写入 | 适用场景 |
+| --- | --- | --- | --- |
+| 离线 · 空快照 | 本地空数据 | 本地内存 | 快速验证脚本逻辑 |
+| Redis 快照 · 内存读写 | 执行前读取 Redis | 本地内存 | 安全复现线上数据 |
+| 真实 Redis · 远程读写 | 每条命令读取 Redis | 立即写入 Redis | 开发环境联调 |
+
+真实 Redis 模式会在执行前确认连接和 `KEYS`，只允许访问脚本声明的 Key。已完成的写入不会因停止、取消或报错而回滚，请优先使用独立的开发 Redis。
+
+## 参数表单与配置
+
+无需配置即可扫描包含 `KEYS`、`ARGV` 或 `redis.call` 的 UTF-8 Lua 文件。也可以通过注释提供标题、Key 和参数说明：
 
 ```lua
 -- @title 购物车加购
@@ -26,87 +54,30 @@ local count = redis.call('HINCRBY', KEYS[1], ARGV[1], ARGV[2])
 return count
 ```
 
-同名占位符复用一个输入框。`{customer}` 会被替换为输入值，`{1}` 等纯数字槽位会原样保留。含花括号的字面 Key、变长参数或无法自动识别的脚本，可在 **KEYS / ARGV → 手动编辑 JSON** 直接填写最终数组。数组项都要加双引号，保留空字符串和长 ID。手动模式下切换脚本请先保存用例。
+需要自定义下拉选项、默认值或参数顺序时，在脚本目录放置 `lua-snapshot.json`。完整示例见 [examples/lua-snapshot.json](examples/lua-snapshot.json)。无法自动识别的脚本可以在 JSON 页面直接填写最终的 `KEYS` / `ARGV` 数组。
 
-可以把 `lua-snapshot.json` 直接放在 Lua 脚本目录，省略 `root` 或设为 `"."`。目录名不限。下例中 `scripts` 下的路径写作 `balance.lua` 和 `lib/shared.lua`。编辑后保存文件并点击刷新。
+## 保存用例
 
-```text
-project/
-└── scripts/
-    ├── lua-snapshot.json
-    ├── balance.lua
-    └── lib/shared.lua
-```
-
-插件先检查项目的 `.idea/lua-snapshot.json`，再检查项目根目录的 `lua-snapshot.json`。如果都没有，则沿各个目录分支自动发现配置。每个分支使用从上到下遇到的第一份配置，不合并。兄弟目录可以独立配置，未配置的目录照常解析脚本注释。迁移时请移走优先级更高的旧配置。如果将文件放在应用资源目录，请确认构建是否会把它一并打包。
-
-也可以把共享配置集中放在 Lua 根目录的 `config/lua-snapshot.json`。例如 `lua/config/lua-snapshot.json` 配合 `lua/quota/check.lua`，配置中的 `root` 设为 `"."`，脚本路径填写 `quota/check.lua`。这里的相对路径以 `lua` 目录为基准。同一目录同时存在直接配置与 `config` 子目录配置时，直接配置优先生效。
-
-以下配置演示自定义模板、下拉框、默认值和金额转换，实际可运行的配置见 [示例](examples/lua-snapshot.json)。
-
-```json
-{
-  "root": ".",
-  "fields": {
-    "account": {"label": "账号"},
-    "amount": {"label": "金额（元）", "scale": 2, "default": "1.25"},
-    "mode": {"options": {"1": "添加", "2": "扣减"}, "default": "1"}
-  },
-  "scripts": {
-    "balance.lua": {
-      "title": "余额调整",
-      "keys": ["balance:{account}"],
-      "argv": ["mode", "account", "amount"],
-      "fields": {"account": {"hint": "业务账号"}}
-    },
-    "lib/shared.lua": {"hidden": true}
-  }
-}
-```
-
-- `root` 默认指配置文件所在目录，也可指向其子目录。`.idea` 私有配置仍以项目根目录为基准。`scripts` 中的脚本路径相对 `root`，使用正斜杠。可覆盖单个脚本的 keys、argv 或 fields。scale 表示十进制移位，输入 1.25、scale 为 2 时传入 125。
-- 可将 default 配置为 `@time`、`@secondsToMidnight`、`@endOfDayMs`，按本地时区在执行前计算。动态参数请在 JSON 页核对。
-- 最多扫描 500 个入口、22 层目录，跳过隐藏文件、符号链接和常见构建目录。支持静态 `require('lib.name')` 和 `require 'lib.name'`，按脚本所在目录逐层向上解析到脚本根目录，支持 init.lua。只加载目录内 Lua 源码，单文件上限 1 MiB，单次最多 64 个文件。
-
-## 连接与隔离
-
-选择 **添加**，填写名称、host:port、可选用户名和密码。支持单节点和 Cluster，可启用校验证书的 TLS。集群请列出所有主节点，使用逗号分隔。MOVED 返回 IP 时，允许匹配解析到相同 IP 且端口一致的配置域名，实际连接仍使用配置地址。未匹配到的目标节点会在错误中显示。只有配置内节点允许接收认证。密码由 IDEA Password Safe 管理。普通连接参数仅保存在 IDE 的本机选项中。
-
-执行模式默认选择离线，每次打开面板会恢复离线。可选择以下三种模式。
-
-| 模式 | 读取 | 写入 |
-|---|---|---|
-| 离线 · 空快照 | 本地空数据 | 本地内存 |
-| Redis 快照 · 内存读写 | 执行前读取 Redis，执行期间读内存 | 本地内存 |
-| 真实 Redis · 远程读写 | 每条命令读取真实 Redis | 立即写入真实 Redis |
-
-快照模式建议使用只读账号。测试连接只验证认证及 PING。快照读取使用 RESP2 的 TYPE、GET、HLEN、HGETALL 和 PTTL。支持 UTF-8 String、Hash 和缺失的 Key，单次最多 32 个 Key，每个 Hash 最多 10000 个字段，单节点数据约 8 MiB。非集群使用 DB 0。
-
-快照模式在执行脚本前关闭 Redis 连接，结果页展示内存数据差异，每次运行重新取快照。快照按 Key 依次读取，无法保证跨 Key 的一致性。
-
-真实模式每次运行或 Debug 前展示连接和本次 KEYS，确认后才执行。Java 转发支持的 String、Hash 和过期时间命令，只允许访问本次 KEYS 声明的 Key。该模式需要账号具有相应写权限。Lua 通过本机通道逐条执行命令，结果页展示返回值、命令数量和日志。整段 Lua 没有 Redis EVAL 的原子性，断点暂停期间其他客户端可以修改数据。停止、取消、报错均不回滚已完成的写入。网络异常不重试，最后一条写命令的结果可能未知。建议连接独立的开发测试 Redis。
-
-三种模式都通过本机回环连接和一次性令牌传递数据，不向 Lua 传入远程 Redis 密码。真实模式暂不提供 EVAL、事务、Pub/Sub、服务器管理命令以及 List、Set、ZSet 命令。
-
-## 适用范围
-
-- 仅调试可信源码。调试器、Lua 解释器和第三方原生模块不构成安全沙箱。不要在公共网络暴露调试端口。
-- 本地支持 GET、SET（基本 EX/PX/NX/XX）、SETNX、INCR/DECR、INCRBY/DECRBY、HGET、HMGET、HSET、HMSET、HSETNX、HINCRBY、HDEL、HGETALL、HKEYS、HVALS、HEXISTS、HLEN、HSCAN、TYPE、DEL、EXISTS、TTL、PTTL、EXPIRE、PEXPIRE、EXPIREAT、PEXPIREAT、PERSIST 等常用形式。HSCAN 只返回一页，支持 * 和 ?。离线及快照模式的命令始终由本地模拟器处理。
-- 离线及快照模式冻结 TTL，真实模式由 Redis 正常过期。数值限 Lua 双精度安全整数范围。返回值展示 Lua 原始结果。并发、事务、Redis 版本差异和复杂命令选项需使用独立测试环境验证。
-- 普通运行等待结果 15 秒，Debug 等待首次连接 3 分钟。调试暂停过久或手动取消后请同时停止 IDEA 调试进程。Windows 路径含非本地代码页字符时可能受 Lua 5.1 限制。
+使用 **另存** 和 **载入** 保存脚本路径及参数。用例可能包含业务 Key 和敏感参数，建议使用 `*.local.json` 并保存在本机，不要提交到代码仓库。Redis 密码由 IDEA Password Safe 管理。
 
 ## 从源码构建
 
-构建和功能验证基线为 Windows x64、IntelliJ IDEA 2025.3.1（JBR 21），不再依赖任何第三方插件目录。
+构建环境为 Windows x64 和 IntelliJ IDEA 2025.3.1（JBR 21 或更高版本）：
 
 ```powershell
 ./build.ps1 -Idea 'C:\Tools\IntelliJ IDEA 2025.3'
 ```
 
-脚本直接使用本机 SDK，自动编译、运行离线 Lua 与模拟 Redis 测试并生成 dist 下的 ZIP。可选 `-SampleProject` 额外检查指定本地项目的脚本发现和依赖解析，不读取 Redis。构建阶段不会打包示例、测试、本地工程或连接配置。
+脚本会编译插件、运行离线模拟器检查，并在 `dist` 生成 ZIP。可选参数：
 
-加上 `-CheckDebug` 可以在不含任何第三方 Lua 插件的隔离 IDEA 实例中，验证内置调试器的断点、条件断点、变量展开、表达式求值、F7/F8/Shift+F8 和无断点执行（使用动态回环端口，无端口冲突）。
+- `-CheckDebug`：验证内置调试器
+- `-CheckProfiles`：验证连接配置界面
+- `-SampleProject <path>`：额外检查指定项目的脚本扫描
 
-加上 `-CheckProfiles` 可以在隔离的 IDEA 实例中验证 Redis 连接保存后的下拉框刷新、编辑、移除、空选项及执行模式保持，不访问 Redis。
+## 注意事项
 
-原生模块来源为 [Lua 5.1.5](https://www.lua.org/ftp/)、[LuaSocket 3.1.0](https://github.com/lunarmodules/luasocket/tree/v3.1.0) 和 [OpenResty lua-cjson](https://github.com/openresty/lua-cjson/tree/2.1.0.14)。如需重建，请在 x64 MSVC Developer PowerShell 中运行 `./build-runtime.ps1`，会下载固定版本并校验 SHA-256。第三方许可见 [licenses](licenses)。
+- 仅调试可信 Lua 源码；调试器和 Lua 运行时不是安全沙箱。
+- 真实 Redis 执行不是原子的，断点暂停期间其他客户端可能修改数据。
+- 真实模式支持常用 String、Hash 和过期时间命令，不支持 EVAL、事务、Pub/Sub、服务器管理命令及 List / Set / ZSet。
+
+更多操作步骤见[快速上手教程](docs/快速上手.md)。第三方许可文件见 [licenses](licenses)。
