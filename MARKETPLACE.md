@@ -12,6 +12,12 @@ The plugin is a Windows x64 preview release targeting IntelliJ IDEA 2024.2 throu
 
 Use offline mode for safe local simulation, snapshot mode to load Redis data into memory before execution, or real Redis mode when you need to inspect live reads and writes. Real Redis mode shows the target connection and KEYS before execution and restricts access to the keys declared by the current script.
 
+## Release notes for 0.3.2
+
+- Added searchable Lua script selection: type a file name, path, or title keyword directly into the script selector.
+- Removed duplicated parameter hints below input fields; field hints remain available as input placeholders.
+- Documented the English / Simplified Chinese language switch in the user guides.
+
 ## Release notes for 0.3.1
 
 - Redesigned the Lua Debugger tool window as a compact top-action workbench with script selector + primary Debug/Run bar, slim environment strip (with collapsible connection drawer and red safety banner in Live Redis mode), tagged `KEYS`/`ARGV` parameter form, live `KEYS`/`ARGV` preview drawer with `Copy redis-cli`, line-numbered JSON editor, and structured color-coded key diff cards.

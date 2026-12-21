@@ -2,7 +2,7 @@
 
 在 IntelliJ IDEA 中调试 Redis Lua：自动生成 `KEYS` / `ARGV` 参数表单，支持离线执行、Redis 快照、真实 Redis 调试，以及源码断点、单步和变量查看。
 
-> English: [README.en.md](README.en.md) · 最新版本：[v0.3.1 Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.1)
+> English: [README.en.md](README.en.md) · 最新版本：[v0.3.2 Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.2)
 
 ## 主要能力
 
@@ -19,16 +19,20 @@
 | --- | --- |
 | 操作系统 | Windows x64 |
 | IntelliJ IDEA | 2024.2–2026.2，build 242–262 |
-| 当前版本 | 0.3.1 |
+| 当前版本 | 0.3.2 |
 
 ## 快速开始
 
-1. 从 [Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.1) 下载 `lua-snapshot-debugger-0.3.1.zip`，在 **Settings → Plugins → Install Plugin from Disk** 中安装。
+1. 从 [Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.2) 下载 `lua-snapshot-debugger-0.3.2.zip`，在 **Settings → Plugins → Install Plugin from Disk** 中安装。
 2. 用 IDEA 打开 [examples](examples) 目录。
 3. 打开 [examples/cart.lua](examples/cart.lua)，右键选择 **Debug Redis Lua…**，或打开 **View → Tool Windows → Lua Debugger**。
 4. 选择 **离线 · 空快照**，点击 **运行**。示例会返回 `[0,2]`，并显示 `cart:guest` 的数据变化。
 
 点击 **Debug** 可进入内置调试器。常用快捷键：F7 进入、F8 跳过、Shift+F8 跳出、F9 继续。
+
+## 界面语言
+
+工作台支持 English 和简体中文。打开 **Settings → Tools → Lua Debugger**，在“界面语言”中选择语言；也可以点击工具窗口右上角的 **⋮ → Language** 快速切换。语言会立即应用到已打开的 Lua Debugger 面板，无需重启 IDEA。
 
 ## 执行模式
 

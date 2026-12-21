@@ -49,7 +49,7 @@ final class DebugPanel extends JPanel implements Disposable {
     final WorkbenchUi.TabBar tabBar;
 
     private final Map<String, JComponent> controls = new LinkedHashMap<>();
-    private final Map<String, JLabel> scaleHints = new LinkedHashMap<>();
+    private final List<Schema> allScripts = new ArrayList<>();
     final WorkbenchUi.ToggleSwitch custom = new WorkbenchUi.ToggleSwitch("");
 
     private final WorkbenchUi.PillButton debugBtn = new WorkbenchUi.PillButton("Debug", AllIcons.Actions.StartDebugger, WorkbenchUi.PillButton.Kind.PRIMARY);
@@ -103,7 +103,9 @@ final class DebugPanel extends JPanel implements Disposable {
     private volatile boolean disposed;
     private volatile int epoch;
     private boolean rendering;
+    private boolean scriptFilterUpdating;
     private boolean busyState;
+    private JTextField scriptSearchEditor;
 
     private record Choice(String value, String label) {
         @Override public String toString() { return label + "  ·  " + value; }
@@ -370,6 +372,31 @@ final class DebugPanel extends JPanel implements Disposable {
     }
 
     private void configureCombos() {
+        scripts.setEditable(true);
+        scripts.setEditor(new javax.swing.plaf.basic.BasicComboBoxEditor() {
+            @Override public void setItem(Object item) {
+                if (item instanceof Schema s) editor.setText(scriptDisplay(s));
+                else super.setItem(item);
+            }
+        });
+        scriptSearchEditor = (JTextField) scripts.getEditor().getEditorComponent();
+        scriptSearchEditor.setToolTipText(I18n.t("ui.script.search.tooltip"));
+        scriptSearchEditor.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { filterScripts(); }
+            @Override public void removeUpdate(DocumentEvent e) { filterScripts(); }
+            @Override public void changedUpdate(DocumentEvent e) { filterScripts(); }
+        });
+        scriptSearchEditor.addFocusListener(new FocusAdapter() {
+            @Override public void focusGained(FocusEvent e) {
+                SwingUtilities.invokeLater(() -> scriptSearchEditor.selectAll());
+            }
+
+            @Override public void focusLost(FocusEvent e) {
+                if (!scripts.isPopupVisible() && selectedScript() != null) {
+                    setScriptEditorText(scriptDisplay(selectedScript()));
+                }
+            }
+        });
         scripts.setRenderer(new DefaultListCellRenderer() {
             @Override public Component getListCellRendererComponent(JList<?> list, Object v, int index, boolean sel, boolean focus) {
                 JLabel label = (JLabel) super.getListCellRendererComponent(list, v, index, sel, focus);
@@ -420,7 +447,7 @@ final class DebugPanel extends JPanel implements Disposable {
             }
         });
 
-        scripts.addActionListener(e -> { if (!rendering) showFields(); });
+        scripts.addActionListener(e -> { if (!rendering && !scriptFilterUpdating) showFields(); });
         connections.addActionListener(e -> profileChanged());
         modes.addActionListener(e -> modeHint());
 
@@ -451,6 +478,7 @@ final class DebugPanel extends JPanel implements Disposable {
     }
 
     private void applyStaticTexts() {
+        if (scriptSearchEditor != null) scriptSearchEditor.setToolTipText(I18n.t("ui.script.search.tooltip"));
         runBtn.setText(I18n.t("ui.run"));
         openBtn.setText(I18n.t("ui.source"));
         openBtn.setToolTipText(I18n.t("ui.source.tooltip"));
@@ -509,7 +537,6 @@ final class DebugPanel extends JPanel implements Disposable {
             showFields();
         } else {
             updateBreakpointBadge(selectedScript());
-            updateScaleHintsFromCurrent();
         }
         if (wasCustom) {
             custom.setSelected(true);
@@ -551,13 +578,6 @@ final class DebugPanel extends JPanel implements Disposable {
             }
         });
         rendering = false;
-    }
-
-    private void updateScaleHintsFromCurrent() {
-        if (selectedScript() == null || custom.isSelected()) return;
-        try {
-            updateScaleHints(selectedScript(), input(false));
-        } catch (Exception ignored) {}
     }
 
     private void refreshLastResultBar() {
@@ -770,7 +790,10 @@ final class DebugPanel extends JPanel implements Disposable {
         panel.add(comp, c);
     }
 
-    Schema selectedScript() { return (Schema) scripts.getSelectedItem(); }
+    Schema selectedScript() {
+        Object item = scripts.getSelectedItem();
+        return item instanceof Schema s ? s : null;
+    }
 
     private String projectPath(Schema s) {
         String base = project.getBasePath();
@@ -778,10 +801,63 @@ final class DebugPanel extends JPanel implements Disposable {
         return Path.of(base).relativize(s.root().resolve(s.script())).toString().replace('\\', '/');
     }
 
+    private String scriptDisplay(Schema s) {
+        String path = projectPath(s);
+        return s.title().isBlank() ? path : path + "  —  " + s.title();
+    }
+
+    private void setScriptEditorText(String text) {
+        if (scriptSearchEditor == null) return;
+        scriptFilterUpdating = true;
+        try {
+            scriptSearchEditor.setText(text);
+            scriptSearchEditor.setCaretPosition(text.length());
+        } finally {
+            scriptFilterUpdating = false;
+        }
+    }
+
+    private void setScriptModel(List<Schema> items, Schema selected) {
+        scriptFilterUpdating = true;
+        try {
+            DefaultComboBoxModel<Schema> model = new DefaultComboBoxModel<>();
+            items.forEach(model::addElement);
+            scripts.setModel(model);
+            if (selected != null) model.setSelectedItem(selected);
+        } finally {
+            scriptFilterUpdating = false;
+        }
+        setScriptEditorText(selected == null ? "" : scriptDisplay(selected));
+    }
+
+    private void filterScripts() {
+        if (scriptFilterUpdating || rendering || scriptSearchEditor == null) return;
+        String typedText = scriptSearchEditor.getText();
+        String query = typedText.strip().toLowerCase(Locale.ROOT);
+        Schema current = selectedScript();
+        boolean popupWasVisible = scripts.isPopupVisible();
+        List<Schema> matches = allScripts.stream()
+                .filter(s -> query.isEmpty()
+                        || projectPath(s).toLowerCase(Locale.ROOT).contains(query)
+                        || s.script().toLowerCase(Locale.ROOT).contains(query)
+                        || s.title().toLowerCase(Locale.ROOT).contains(query))
+                .toList();
+        Schema selected = current != null && matches.contains(current)
+                ? current : matches.isEmpty() ? null : matches.getFirst();
+
+        setScriptModel(matches, selected);
+        setScriptEditorText(typedText);
+        if (!popupWasVisible && scriptSearchEditor.hasFocus() && !matches.isEmpty()) {
+            SwingUtilities.invokeLater(() -> {
+                if (scriptSearchEditor.hasFocus() && !scripts.isPopupVisible()) scripts.showPopup();
+            });
+        }
+    }
+
     private int caseIndex(String name) {
         int match = -1;
-        for (int i = 0; i < scripts.getItemCount(); i++) {
-            Schema s = scripts.getItemAt(i);
+        for (int i = 0; i < allScripts.size(); i++) {
+            Schema s = allScripts.get(i);
             if (projectPath(s).equals(name)) return i;
             if (s.script().equals(name)) match = match == -1 ? i : -2;
         }
@@ -885,11 +961,11 @@ final class DebugPanel extends JPanel implements Disposable {
         Path target = chosen != null ? chosen : selectedScript() == null ? null : selectedScript().root().resolve(selectedScript().script());
         work(I18n.t("status.scanning"), () -> Schema.scan(Path.of(project.getBasePath())), all -> {
             rendering = true;
-            scripts.removeAllItems();
-            all.forEach(scripts::addItem);
+            allScripts.clear();
+            allScripts.addAll(all);
             Schema selected = null;
             for (Schema s : all) if (s.root().resolve(s.script()).equals(target)) selected = s;
-            if (selected != null) scripts.setSelectedItem(selected);
+            setScriptModel(all, selected);
             rendering = false;
             showFields();
             if (chosen != null && selected == null) {
@@ -964,7 +1040,6 @@ final class DebugPanel extends JPanel implements Disposable {
         rendering = true;
         fields.removeAll();
         controls.clear();
-        scaleHints.clear();
         custom.setSelected(false);
         raw.setEditable(false);
         raw.setText("");
@@ -1066,16 +1141,6 @@ final class DebugPanel extends JPanel implements Disposable {
                 fields.add(control, c2);
                 rowIdx++;
 
-                if (f.scale() > 0 || !f.hint().isBlank()) {
-                    JLabel sub = new JLabel(f.hint().length() > 42 ? f.hint().substring(0, 41) + "…" : f.hint());
-                    sub.setFont(WorkbenchUi.uiFont(-2, false));
-                    sub.setForeground(f.scale() > 0 ? WorkbenchUi.SUCCESS_FG : UIUtil.getContextHelpForeground());
-                    sub.setToolTipText(f.hint());
-                    if (f.scale() > 0) scaleHints.put(f.name(), sub);
-                    GridBagConstraints cs = cell(2, rowIdx++, 1);
-                    cs.insets = JBUI.insets(0, 2, 4, 2);
-                    fields.add(sub, cs);
-                }
             }
 
             if (s.fields().isEmpty()) {
@@ -1142,23 +1207,10 @@ final class DebugPanel extends JPanel implements Disposable {
             raw.setText(Session.PRETTY.toJson(built));
             raw.setCaretPosition(0);
             updateLivePreviewLabels(built);
-            updateScaleHints(s, built);
             modeHint();
         } catch (Exception ex) {
             setStatus(ex.getMessage(), WorkbenchUi.DOT_ERROR, true);
             raw.setText("");
-        }
-    }
-
-    private void updateScaleHints(Schema s, Schema.Input built) {
-        if (scaleHints.isEmpty()) return;
-        for (var f : s.fields()) {
-            JLabel lbl = scaleHints.get(f.name());
-            if (lbl == null) continue;
-            int argPos = s.args().indexOf(f.name());
-            String actual = argPos >= 0 && argPos < built.argv().size() ? built.argv().get(argPos) : "";
-            String suffix = f.hint().isBlank() ? "" : "  ·  " + f.hint();
-            lbl.setText((actual.isEmpty() ? "" : I18n.t("params.actual", actual)) + suffix);
         }
     }
 
@@ -1172,8 +1224,12 @@ final class DebugPanel extends JPanel implements Disposable {
                 String json = Files.readString(path);
                 String script = JsonParser.parseString(json).getAsJsonObject().get("script").getAsString();
                 int i = caseIndex(script);
-                var args = Schema.Input.fromJson(json, scripts.getItemAt(i).script());
-                scripts.setSelectedIndex(i);
+                Schema target = allScripts.get(i);
+                var args = Schema.Input.fromJson(json, target.script());
+                rendering = true;
+                setScriptModel(allScripts, target);
+                rendering = false;
+                showFields();
                 custom.setSelected(true);
                 raw.setEditable(true);
                 raw.setText(Session.PRETTY.toJson(args));
