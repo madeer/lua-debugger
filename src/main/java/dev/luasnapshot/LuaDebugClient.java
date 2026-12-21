@@ -52,7 +52,7 @@ final class LuaDebugClient implements AutoCloseable {
             if (closed) return;
             socket.setSoTimeout(5_000);
             InputStream in = new BufferedInputStream(socket.getInputStream());
-            if (!token.equals(readLine(in, 64))) throw new IOException("调试通道校验失败");
+            if (!token.equals(readLine(in, 64))) throw new IOException(I18n.t("debug.err.handshake"));
             Files.deleteIfExists(ticketFile);
             socket.setSoTimeout(0);
             out = socket.getOutputStream();
@@ -98,7 +98,7 @@ final class LuaDebugClient implements AutoCloseable {
 
     CompletableFuture<JsonObject> request(JsonObject msg) {
         if (closed || out == null) {
-            return CompletableFuture.failedFuture(new IOException("调试会话已结束"));
+            return CompletableFuture.failedFuture(new IOException(I18n.t("debug.err.ended")));
         }
         int id = seq.getAndIncrement();
         msg.addProperty("id", id);
@@ -132,7 +132,7 @@ final class LuaDebugClient implements AutoCloseable {
             if (b == 10) return buf.toString(StandardCharsets.UTF_8);
             if (b != 13) buf.write(b);
         }
-        throw new IOException("调试响应超过限制");
+        throw new IOException(I18n.t("debug.err.respLimit"));
     }
 
     @Override
@@ -143,7 +143,7 @@ final class LuaDebugClient implements AutoCloseable {
         Socket s = peer;
         if (s != null) try { s.close(); } catch (IOException ignored) {}
         try { Files.deleteIfExists(ticketFile); } catch (IOException ignored) {}
-        IOException cancelled = new IOException("调试会话已关闭");
+        IOException cancelled = new IOException(I18n.t("debug.err.closed"));
         pending.forEach((k, f) -> f.completeExceptionally(cancelled));
         pending.clear();
     }

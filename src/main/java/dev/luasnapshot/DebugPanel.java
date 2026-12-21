@@ -29,13 +29,15 @@ final class DebugPanel extends JPanel implements Disposable {
     final JComboBox<Schema> scripts = new JComboBox<>();
     final JComboBox<String> connections = new JComboBox<>();
     enum Mode {
-        OFFLINE("离线 · 空快照", "离线模式"),
-        SNAPSHOT("Redis 快照 · 内存读写", "快照模式"),
-        LIVE("真实 Redis · 远程读写", "真实 Redis");
-        final String label;
-        final String shortLabel;
-        Mode(String label, String shortLabel) { this.label = label; this.shortLabel = shortLabel; }
-        @Override public String toString() { return label; }
+        OFFLINE("mode.offline.label", "mode.offline.short"),
+        SNAPSHOT("mode.snapshot.label", "mode.snapshot.short"),
+        LIVE("mode.live.label", "mode.live.short");
+        final String labelKey;
+        final String shortKey;
+        Mode(String labelKey, String shortKey) { this.labelKey = labelKey; this.shortKey = shortKey; }
+        String label() { return I18n.t(labelKey); }
+        String shortLabel() { return I18n.t(shortKey); }
+        @Override public String toString() { return label(); }
     }
     final JComboBox<Mode> modes = new JComboBox<>(Mode.values());
 
@@ -48,46 +50,56 @@ final class DebugPanel extends JPanel implements Disposable {
 
     private final Map<String, JComponent> controls = new LinkedHashMap<>();
     private final Map<String, JLabel> scaleHints = new LinkedHashMap<>();
-    final WorkbenchUi.ToggleSwitch custom = new WorkbenchUi.ToggleSwitch("手动编辑 JSON");
+    final WorkbenchUi.ToggleSwitch custom = new WorkbenchUi.ToggleSwitch("");
 
     private final WorkbenchUi.PillButton debugBtn = new WorkbenchUi.PillButton("Debug", AllIcons.Actions.StartDebugger, WorkbenchUi.PillButton.Kind.PRIMARY);
-    private final WorkbenchUi.PillButton runBtn = new WorkbenchUi.PillButton("运行", AllIcons.Actions.Execute, WorkbenchUi.PillButton.Kind.OUTLINE);
-    private final WorkbenchUi.PillButton openBtn = new WorkbenchUi.PillButton("源码", AllIcons.Actions.EditSource, WorkbenchUi.PillButton.Kind.GHOST);
-    private final WorkbenchUi.PillButton refreshBtn = new WorkbenchUi.PillButton("刷新", AllIcons.Actions.Refresh, WorkbenchUi.PillButton.Kind.GHOST);
-    private final WorkbenchUi.PillButton loadBtn = new WorkbenchUi.PillButton("载入", AllIcons.Actions.MenuOpen, WorkbenchUi.PillButton.Kind.GHOST);
-    private final WorkbenchUi.PillButton saveBtn = new WorkbenchUi.PillButton("另存", AllIcons.Actions.MenuSaveall, WorkbenchUi.PillButton.Kind.GHOST);
+    private final WorkbenchUi.PillButton runBtn = new WorkbenchUi.PillButton("", AllIcons.Actions.Execute, WorkbenchUi.PillButton.Kind.OUTLINE);
+    private final WorkbenchUi.PillButton openBtn = new WorkbenchUi.PillButton("", AllIcons.Actions.EditSource, WorkbenchUi.PillButton.Kind.GHOST);
+    private final WorkbenchUi.PillButton refreshBtn = new WorkbenchUi.PillButton("", AllIcons.Actions.Refresh, WorkbenchUi.PillButton.Kind.GHOST);
+    private final WorkbenchUi.PillButton loadBtn = new WorkbenchUi.PillButton("", AllIcons.Actions.MenuOpen, WorkbenchUi.PillButton.Kind.GHOST);
+    private final WorkbenchUi.PillButton saveBtn = new WorkbenchUi.PillButton("", AllIcons.Actions.MenuSaveall, WorkbenchUi.PillButton.Kind.GHOST);
     private final WorkbenchUi.PillBadge bpBadge = new WorkbenchUi.PillBadge("", WorkbenchUi.DANGER_BG, WorkbenchUi.DANGER_FG, WorkbenchUi.DANGER_BORDER, false, 8);
+    private final WorkbenchUi.PillButton langBtn = new WorkbenchUi.PillButton("EN", null, WorkbenchUi.PillButton.Kind.GHOST);
 
     // Slim Environment Strip + Collapsible Drawer
     private final WorkbenchUi.RoundedPanel envStrip = new WorkbenchUi.RoundedPanel(new BorderLayout(JBUI.scale(6), 0), 7, WorkbenchUi.CARD_BG, WorkbenchUi.CARD_BORDER);
-    private final WorkbenchUi.PillBadge modeBadge = new WorkbenchUi.PillBadge("离线模式", WorkbenchUi.OFFLINE_BG, WorkbenchUi.OFFLINE_FG, false);
-    private final JLabel envSummary = new JLabel("离线 · 不连接 Redis");
+    private final WorkbenchUi.PillBadge modeBadge = new WorkbenchUi.PillBadge("", WorkbenchUi.OFFLINE_BG, WorkbenchUi.OFFLINE_FG, false);
+    private final JLabel envSummary = new JLabel();
     private final JLabel pingBadge = new JLabel();
     private final WorkbenchUi.PillButton quickTestBtn = new WorkbenchUi.PillButton("", AllIcons.RunConfigurations.TestState.Run, WorkbenchUi.PillButton.Kind.GHOST);
     private final WorkbenchUi.PillButton envToggleBtn = new WorkbenchUi.PillButton("", AllIcons.General.GearPlain, WorkbenchUi.PillButton.Kind.GHOST);
     private final WorkbenchUi.RoundedPanel envDrawer = new WorkbenchUi.RoundedPanel(new GridBagLayout(), 7, WorkbenchUi.SUBTLE_BG, WorkbenchUi.CARD_BORDER);
+    private final JLabel modeRowLabel = new JLabel();
+    private final JLabel sourceRowLabel = new JLabel();
+    private WorkbenchUi.PillButton addConnBtn;
+    private WorkbenchUi.PillButton editConnBtn;
+    private WorkbenchUi.PillButton testConnBtn;
+    private WorkbenchUi.PillButton removeConnBtn;
 
     // Live Preview Drawer in Tab 0
     private final JLabel previewKeys = new JLabel("KEYS: []");
     private final JLabel previewArgs = new JLabel("ARGV: []");
     private final JPanel previewBody = new JPanel();
-    private final JLabel previewToggle = new JLabel("实时 KEYS / ARGV 预览", AllIcons.General.ArrowDown, SwingConstants.LEFT);
-    private final WorkbenchUi.PillButton copyCliBtn = new WorkbenchUi.PillButton("复制 redis-cli", AllIcons.Actions.Copy, WorkbenchUi.PillButton.Kind.GHOST);
+    private final JLabel previewToggle = new JLabel("", AllIcons.General.ArrowDown, SwingConstants.LEFT);
+    private final WorkbenchUi.PillButton copyCliBtn = new WorkbenchUi.PillButton("", AllIcons.Actions.Copy, WorkbenchUi.PillButton.Kind.GHOST);
 
     // JSON Tab Toolbar & Last Result Bar
-    private final WorkbenchUi.PillButton formatJsonBtn = new WorkbenchUi.PillButton("格式化", null, WorkbenchUi.PillButton.Kind.OUTLINE);
-    private final WorkbenchUi.PillButton resetFormBtn = new WorkbenchUi.PillButton("恢复表单", null, WorkbenchUi.PillButton.Kind.OUTLINE);
-    private final WorkbenchUi.PillButton copyEvalBtn = new WorkbenchUi.PillButton("复制 EVAL", null, WorkbenchUi.PillButton.Kind.OUTLINE);
+    private final WorkbenchUi.PillButton formatJsonBtn = new WorkbenchUi.PillButton("", null, WorkbenchUi.PillButton.Kind.OUTLINE);
+    private final WorkbenchUi.PillButton resetFormBtn = new WorkbenchUi.PillButton("", null, WorkbenchUi.PillButton.Kind.OUTLINE);
+    private final WorkbenchUi.PillButton copyEvalBtn = new WorkbenchUi.PillButton("", null, WorkbenchUi.PillButton.Kind.OUTLINE);
     private final JLabel jsonErrorLabel = new JLabel();
     private final WorkbenchUi.RoundedPanel lastResultBar = new WorkbenchUi.RoundedPanel(new BorderLayout(JBUI.scale(6), 0), 6, WorkbenchUi.CARD_BG, WorkbenchUi.CARD_BORDER);
     private final JLabel lastResultText = new JLabel();
 
     // Bottom Thin Status Strip
     private final WorkbenchUi.DotLabel statusDot = new WorkbenchUi.DotLabel(WorkbenchUi.DOT_READY, 7);
-    private final JLabel status = new JLabel("正在读取脚本…");
+    private final JLabel status = new JLabel();
+    private final JLabel shortcutHint = new JLabel();
 
     private final List<JComponent> locked = new ArrayList<>();
     private final Map<String, Long> pingLatencyMs = new HashMap<>();
+    private final Runnable localeListener = () -> SwingUtilities.invokeLater(this::applyLocale);
+    private Session.Report lastReport;
     private volatile Session active;
     private volatile boolean disposed;
     private volatile int epoch;
@@ -104,18 +116,21 @@ final class DebugPanel extends JPanel implements Disposable {
         setBorder(JBUI.Borders.empty(8, 10, 6, 10));
 
         tabBar = new WorkbenchUi.TabBar(index -> tabCards.show(tabContent, "tab" + index));
-        tabBar.addTab("参数");
-        tabBar.addTab("JSON 预览");
-        tabBar.addTab("结果 Diff");
+        tabBar.addTab(I18n.t("tab.params"));
+        tabBar.addTab(I18n.t("tab.json"));
+        tabBar.addTab(I18n.t("tab.result"));
 
         add(buildTopWorkbench(), BorderLayout.NORTH);
         add(buildCenterTabs(), BorderLayout.CENTER);
         add(buildStatusBar(), BorderLayout.SOUTH);
 
-        configureScriptsCombo();
+        configureCombos();
         wireEvents();
 
+        I18n.addListener(localeListener);
+        applyStaticTexts();
         selectProfile(Profiles.OFFLINE);
+        setStatus(I18n.t("status.loading"), WorkbenchUi.DOT_READY, false);
         busy(false);
     }
 
@@ -124,7 +139,7 @@ final class DebugPanel extends JPanel implements Disposable {
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
         top.setOpaque(false);
 
-        // 1. Hero Action Bar: [ Script Selector ]  [ Debug ] [ ▶ ]
+        // 1. Hero Action Bar: [ Script Selector ]  [ Debug ] [ Run ]
         JPanel hero = new JPanel(new BorderLayout(JBUI.scale(6), 0));
         hero.setOpaque(false);
         hero.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -136,8 +151,6 @@ final class DebugPanel extends JPanel implements Disposable {
 
         JPanel primaryActions = new JPanel(new FlowLayout(FlowLayout.TRAILING, JBUI.scale(4), 0));
         primaryActions.setOpaque(false);
-        debugBtn.setToolTipText("启动内置 Lua 调试器（支持断点与单步）");
-        runBtn.setToolTipText("快速运行（不挂调试器）");
         runBtn.setBorder(JBUI.Borders.empty(5, 8));
         primaryActions.add(debugBtn);
         primaryActions.add(runBtn);
@@ -145,16 +158,12 @@ final class DebugPanel extends JPanel implements Disposable {
         top.add(hero);
         top.add(Box.createVerticalStrut(JBUI.scale(4)));
 
-        // 2. Micro Utility Strip: 源码 · 刷新 · 载入 · 另存   [● 2 断点]
+        // 2. Micro Utility Strip: Source · Refresh · Load · Save     [● 2 BP] [EN]
         JPanel micro = new JPanel(new BorderLayout(JBUI.scale(4), 0));
         micro.setOpaque(false);
         micro.setAlignmentX(Component.LEFT_ALIGNMENT);
         JPanel links = new JPanel(new FlowLayout(FlowLayout.LEADING, JBUI.scale(2), 0));
         links.setOpaque(false);
-        openBtn.setToolTipText("在编辑器中打开脚本源码");
-        refreshBtn.setToolTipText("重新扫描项目 Lua 脚本与配置");
-        loadBtn.setToolTipText("载入已保存的 *.local.json 测试用例");
-        saveBtn.setToolTipText("将当前参数另存为测试用例 JSON");
         links.add(openBtn);
         links.add(refreshBtn);
         links.add(loadBtn);
@@ -162,10 +171,12 @@ final class DebugPanel extends JPanel implements Disposable {
         micro.add(links, BorderLayout.WEST);
 
         bpBadge.setVisible(false);
-        bpBadge.setToolTipText("当前脚本已启用的断点数量");
-        JPanel rightMeta = new JPanel(new FlowLayout(FlowLayout.TRAILING, 0, JBUI.scale(2)));
+        langBtn.setFont(WorkbenchUi.uiFont(-1, true));
+        langBtn.setBorder(JBUI.Borders.empty(2, 6));
+        JPanel rightMeta = new JPanel(new FlowLayout(FlowLayout.TRAILING, JBUI.scale(4), JBUI.scale(1)));
         rightMeta.setOpaque(false);
         rightMeta.add(bpBadge);
+        rightMeta.add(langBtn);
         micro.add(rightMeta, BorderLayout.EAST);
         top.add(micro);
         top.add(Box.createVerticalStrut(JBUI.scale(5)));
@@ -175,10 +186,8 @@ final class DebugPanel extends JPanel implements Disposable {
         envStrip.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         modeBadge.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        modeBadge.setToolTipText("点击快速切换执行模式");
         envSummary.setFont(WorkbenchUi.uiFont(-1, false));
         envSummary.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        envSummary.setToolTipText("点击快速选择数据源或展开连接管理");
 
         pingBadge.setFont(WorkbenchUi.uiFont(-1, false));
         pingBadge.setForeground(WorkbenchUi.SUCCESS_FG);
@@ -195,9 +204,7 @@ final class DebugPanel extends JPanel implements Disposable {
 
         JPanel envRight = new JPanel(new FlowLayout(FlowLayout.TRAILING, JBUI.scale(2), 0));
         envRight.setOpaque(false);
-        quickTestBtn.setToolTipText("测试当前 Redis 连接 (PING)");
         quickTestBtn.setBorder(JBUI.Borders.empty(2, 4));
-        envToggleBtn.setToolTipText("展开 / 收起环境与连接管理");
         envToggleBtn.setBorder(JBUI.Borders.empty(2, 4));
         envRight.add(quickTestBtn);
         envRight.add(envToggleBtn);
@@ -210,19 +217,25 @@ final class DebugPanel extends JPanel implements Disposable {
         envDrawer.setBorder(JBUI.Borders.empty(8, 8, 7, 8));
         envDrawer.setAlignmentX(Component.LEFT_ALIGNMENT);
         envDrawer.setVisible(false);
-        row(envDrawer, 0, "执行模式", modes);
-        row(envDrawer, 1, "数据源", connections);
+        modeRowLabel.setFont(WorkbenchUi.uiFont(-1, false));
+        modeRowLabel.setForeground(UIUtil.getContextHelpForeground());
+        sourceRowLabel.setFont(WorkbenchUi.uiFont(-1, false));
+        sourceRowLabel.setForeground(UIUtil.getContextHelpForeground());
+        envDrawer.add(modeRowLabel, cell(0, 0, 0));
+        envDrawer.add(modes, cell(1, 0, 1));
+        envDrawer.add(sourceRowLabel, cell(0, 1, 0));
+        envDrawer.add(connections, cell(1, 1, 1));
 
         JPanel connActions = new JPanel(new GridLayout(1, 4, JBUI.scale(4), 0));
         connActions.setOpaque(false);
-        var addConn = outlineBtn("添加", () -> edit(null));
-        var editConn = outlineBtn("编辑", () -> edit(selected()));
-        var testConn = outlineBtn("测试", this::test);
-        var removeConn = outlineBtn("移除", this::remove);
-        connActions.add(addConn);
-        connActions.add(editConn);
-        connActions.add(testConn);
-        connActions.add(removeConn);
+        addConnBtn = outlineBtn("", () -> edit(null));
+        editConnBtn = outlineBtn("", () -> edit(selected()));
+        testConnBtn = outlineBtn("", this::test);
+        removeConnBtn = outlineBtn("", this::remove);
+        connActions.add(addConnBtn);
+        connActions.add(editConnBtn);
+        connActions.add(testConnBtn);
+        connActions.add(removeConnBtn);
         full(envDrawer, 2, connActions, 0);
 
         JPanel drawerWrap = new JPanel(new BorderLayout());
@@ -233,7 +246,7 @@ final class DebugPanel extends JPanel implements Disposable {
         top.add(drawerWrap);
 
         locked.addAll(List.of(scripts, connections, modes, custom, runBtn, openBtn, refreshBtn, loadBtn, saveBtn,
-                quickTestBtn, addConn, editConn, testConn, removeConn, formatJsonBtn, resetFormBtn));
+                quickTestBtn, addConnBtn, editConnBtn, testConnBtn, removeConnBtn, formatJsonBtn, resetFormBtn));
         return top;
     }
 
@@ -265,9 +278,6 @@ final class DebugPanel extends JPanel implements Disposable {
 
         JPanel jsonBtns = new JPanel(new FlowLayout(FlowLayout.TRAILING, JBUI.scale(4), 0));
         jsonBtns.setOpaque(false);
-        formatJsonBtn.setToolTipText("美化当前 JSON 格式");
-        resetFormBtn.setToolTipText("关闭手动模式并恢复表单生成内容");
-        copyEvalBtn.setToolTipText("复制为 redis-cli --eval 命令");
         jsonBtns.add(formatJsonBtn);
         jsonBtns.add(resetFormBtn);
         jsonBtns.add(copyEvalBtn);
@@ -317,7 +327,6 @@ final class DebugPanel extends JPanel implements Disposable {
         previewToggle.setFont(WorkbenchUi.uiFont(-1, true));
         previewToggle.setForeground(UIUtil.getContextHelpForeground());
         previewToggle.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        copyCliBtn.setToolTipText("复制为 redis-cli --eval 命令");
         head.add(previewToggle, BorderLayout.WEST);
         head.add(copyCliBtn, BorderLayout.EAST);
         drawer.add(head, BorderLayout.NORTH);
@@ -358,14 +367,13 @@ final class DebugPanel extends JPanel implements Disposable {
         left.add(status);
         bar.add(left, BorderLayout.CENTER);
 
-        JLabel shortcut = new JLabel("F8 单步 · F9 继续");
-        shortcut.setFont(WorkbenchUi.uiFont(-2, false));
-        shortcut.setForeground(UIUtil.getContextHelpForeground());
-        bar.add(shortcut, BorderLayout.EAST);
+        shortcutHint.setFont(WorkbenchUi.uiFont(-2, false));
+        shortcutHint.setForeground(UIUtil.getContextHelpForeground());
+        bar.add(shortcutHint, BorderLayout.EAST);
         return bar;
     }
 
-    private void configureScriptsCombo() {
+    private void configureCombos() {
         scripts.setRenderer(new DefaultListCellRenderer() {
             @Override public Component getListCellRendererComponent(JList<?> list, Object v, int index, boolean sel, boolean focus) {
                 JLabel label = (JLabel) super.getListCellRendererComponent(list, v, index, sel, focus);
@@ -379,9 +387,15 @@ final class DebugPanel extends JPanel implements Disposable {
                     }
                     label.setToolTipText(projectPath(s) + (s.title().isBlank() ? "" : " · " + s.title()));
                 } else {
-                    label.setText("未发现 Lua 脚本");
+                    label.setText(I18n.t("ui.noScripts"));
                 }
                 return label;
+            }
+        });
+        connections.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list, Object v, int index, boolean sel, boolean focus) {
+                Object display = Profiles.OFFLINE.equals(v) ? I18n.t("profile.offline") : v;
+                return super.getListCellRendererComponent(list, display, index, sel, focus);
             }
         });
     }
@@ -398,6 +412,7 @@ final class DebugPanel extends JPanel implements Disposable {
         saveBtn.addActionListener(e -> file(false));
         quickTestBtn.addActionListener(e -> test());
         envToggleBtn.addActionListener(e -> toggleEnvDrawer());
+        langBtn.addActionListener(e -> showLanguagePopup(langBtn));
 
         modeBadge.addMouseListener(new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {
@@ -418,12 +433,8 @@ final class DebugPanel extends JPanel implements Disposable {
             raw.setEditable(custom.isSelected());
             formatJsonBtn.setEnabled(custom.isSelected() && !busyState);
             resetFormBtn.setEnabled(custom.isSelected() && !busyState);
-            if (!custom.isSelected()) {
-                jsonErrorLabel.setVisible(false);
-                updatePreview();
-            } else {
-                updatePreview();
-            }
+            if (!custom.isSelected()) jsonErrorLabel.setVisible(false);
+            updatePreview();
         });
 
         raw.getDocument().addDocumentListener(new DocumentListener() {
@@ -444,6 +455,151 @@ final class DebugPanel extends JPanel implements Disposable {
         copyEvalBtn.addActionListener(copyCli);
     }
 
+    private void showLanguagePopup(Component anchor) {
+        JPopupMenu menu = new JPopupMenu();
+        I18n.Lang current = I18n.preference();
+        addLangOption(menu, I18n.t("ui.lang.en"), I18n.Lang.EN, current);
+        addLangOption(menu, I18n.t("ui.lang.zh"), I18n.Lang.ZH, current);
+        menu.addSeparator();
+        addLangOption(menu, I18n.t("ui.lang.auto"), I18n.Lang.AUTO, current);
+        menu.show(anchor, 0, anchor.getHeight() + JBUI.scale(2));
+    }
+
+    private static void addLangOption(JPopupMenu menu, String label, I18n.Lang lang, I18n.Lang current) {
+        JCheckBoxMenuItem item = new JCheckBoxMenuItem(label, lang == current);
+        item.addActionListener(e -> I18n.setPreference(lang));
+        menu.add(item);
+    }
+
+    private void applyStaticTexts() {
+        runBtn.setText(I18n.t("ui.run"));
+        openBtn.setText(I18n.t("ui.source"));
+        openBtn.setToolTipText(I18n.t("ui.source.tooltip"));
+        refreshBtn.setText(I18n.t("ui.refresh"));
+        refreshBtn.setToolTipText(I18n.t("ui.refresh.tooltip"));
+        loadBtn.setText(I18n.t("ui.load"));
+        loadBtn.setToolTipText(I18n.t("ui.load.tooltip"));
+        saveBtn.setText(I18n.t("ui.save"));
+        saveBtn.setToolTipText(I18n.t("ui.save.tooltip"));
+        bpBadge.setToolTipText(I18n.t("ui.breakpoints.tooltip"));
+
+        langBtn.setText(I18n.isChinese() ? "中文 ▾" : "EN ▾");
+        String currentLabel = switch (I18n.preference()) {
+            case EN -> I18n.t("ui.lang.en");
+            case ZH -> I18n.t("ui.lang.zh");
+            case AUTO -> I18n.t("ui.lang.auto");
+        };
+        langBtn.setToolTipText(I18n.t("ui.lang.tooltip", currentLabel));
+
+        modeBadge.setToolTipText(I18n.t("env.mode.tooltip"));
+        envSummary.setToolTipText(I18n.t("env.conn.tooltip"));
+        quickTestBtn.setToolTipText(I18n.t("env.test.tooltip"));
+        envToggleBtn.setToolTipText(I18n.t("env.drawer.tooltip"));
+        modeRowLabel.setText(I18n.t("env.label.mode"));
+        sourceRowLabel.setText(I18n.t("env.label.source"));
+        addConnBtn.setText(I18n.t("env.btn.add"));
+        editConnBtn.setText(I18n.t("env.btn.edit"));
+        testConnBtn.setText(I18n.t("env.btn.test"));
+        removeConnBtn.setText(I18n.t("env.btn.remove"));
+
+        tabBar.setTitle(0, I18n.t("tab.params"));
+        tabBar.setTitle(1, I18n.t("tab.json"));
+        tabBar.setTitle(2, I18n.t("tab.result"));
+
+        previewToggle.setText(I18n.t("params.preview.title"));
+        copyCliBtn.setText(I18n.t("params.copyCli"));
+        copyCliBtn.setToolTipText(I18n.t("params.copyCli.tooltip"));
+
+        custom.setText(I18n.t("json.manual"));
+        formatJsonBtn.setText(I18n.t("json.format"));
+        formatJsonBtn.setToolTipText(I18n.t("json.format.tooltip"));
+        resetFormBtn.setText(I18n.t("json.reset"));
+        resetFormBtn.setToolTipText(I18n.t("json.reset.tooltip"));
+        copyEvalBtn.setText(I18n.t("json.copyEval"));
+        copyEvalBtn.setToolTipText(I18n.t("params.copyCli.tooltip"));
+
+        shortcutHint.setText(I18n.t("status.shortcuts"));
+    }
+
+    /** 热切换语言：不丢失用户已填写的表单内容、选中脚本与当前结果页。 */
+    void applyLocale() {
+        if (disposed) return;
+        int currentTab = tabBar.getSelectedIndex();
+        boolean wasCustom = custom.isSelected();
+        String savedRaw = raw.getText();
+        Map<String, String> savedValues = captureFormValues();
+
+        applyStaticTexts();
+        modes.repaint();
+        connections.repaint();
+        scripts.repaint();
+
+        if (selectedScript() == null) {
+            showFields();
+        } else {
+            updateBreakpointBadge(selectedScript());
+            updateScaleHintsFromCurrent();
+        }
+        if (wasCustom) {
+            custom.setSelected(true);
+            raw.setEditable(!busyState);
+            raw.setText(savedRaw);
+        } else if (!savedValues.isEmpty()) {
+            restoreFormValues(savedValues);
+        }
+
+        resultView.refreshLocale();
+        refreshLastResultBar();
+        modeHint();
+        tabBar.setSelectedIndex(currentTab);
+        revalidate();
+        repaint();
+    }
+
+    private Map<String, String> captureFormValues() {
+        Map<String, String> map = new LinkedHashMap<>();
+        controls.forEach((n, c) -> {
+            if (c instanceof JTextField t) map.put(n, t.getText());
+            else if (c instanceof JComboBox<?> cb && cb.getSelectedItem() instanceof Choice ch) map.put(n, ch.value);
+        });
+        return map;
+    }
+
+    private void restoreFormValues(Map<String, String> values) {
+        rendering = true;
+        values.forEach((n, v) -> {
+            JComponent c = controls.get(n);
+            if (c instanceof JTextField t) t.setText(v);
+            else if (c instanceof JComboBox<?> cb) {
+                for (int i = 0; i < cb.getItemCount(); i++) {
+                    if (cb.getItemAt(i) instanceof Choice ch && ch.value.equals(v)) {
+                        cb.setSelectedIndex(i);
+                        break;
+                    }
+                }
+            }
+        });
+        rendering = false;
+    }
+
+    private void updateScaleHintsFromCurrent() {
+        if (selectedScript() == null || custom.isSelected()) return;
+        try {
+            updateScaleHints(selectedScript(), input(false));
+        } catch (Exception ignored) {}
+    }
+
+    private void refreshLastResultBar() {
+        if (lastReport == null) {
+            lastResultBar.setVisible(false);
+            return;
+        }
+        String snippet = lastReport.success() ? lastReport.returnValue() : I18n.t("json.lastResult.failed");
+        if (snippet.length() > 26) snippet = snippet.substring(0, 25) + "…";
+        lastResultText.setText(I18n.t("json.lastResult", snippet, lastReport.writes(), lastReport.elapsedMs()));
+        lastResultBar.setVisible(true);
+    }
+
     private void toggleEnvDrawer() {
         envDrawer.setVisible(!envDrawer.isVisible());
         revalidate();
@@ -454,12 +610,12 @@ final class DebugPanel extends JPanel implements Disposable {
         JPopupMenu menu = new JPopupMenu();
         Mode current = (Mode) modes.getSelectedItem();
         for (Mode m : Mode.values()) {
-            JCheckBoxMenuItem item = new JCheckBoxMenuItem(m.label, m == current);
+            JCheckBoxMenuItem item = new JCheckBoxMenuItem(m.label(), m == current);
             item.addActionListener(e -> {
                 modes.setSelectedItem(m);
                 if (m != Mode.OFFLINE && selected() == null) {
                     envDrawer.setVisible(true);
-                    setStatus("请先在下方选择或添加 Redis 连接", WorkbenchUi.DOT_WARN, false);
+                    setStatus(I18n.t("status.selectConnPrompt"), WorkbenchUi.DOT_WARN, false);
                 }
             });
             menu.add(item);
@@ -472,15 +628,16 @@ final class DebugPanel extends JPanel implements Disposable {
         Object current = connections.getSelectedItem();
         for (int i = 0; i < connections.getItemCount(); i++) {
             String itemName = connections.getItemAt(i);
-            JCheckBoxMenuItem item = new JCheckBoxMenuItem(itemName, Objects.equals(itemName, current));
+            String display = Profiles.OFFLINE.equals(itemName) ? I18n.t("profile.offline") : itemName;
+            JCheckBoxMenuItem item = new JCheckBoxMenuItem(display, Objects.equals(itemName, current));
             item.addActionListener(e -> connections.setSelectedItem(itemName));
             menu.add(item);
         }
         menu.addSeparator();
-        JMenuItem add = new JMenuItem("添加新连接…", AllIcons.General.Add);
+        JMenuItem add = new JMenuItem(I18n.t("env.menu.add"), AllIcons.General.Add);
         add.addActionListener(e -> edit(null));
         menu.add(add);
-        JMenuItem manage = new JMenuItem(envDrawer.isVisible() ? "收起连接管理" : "展开连接管理…", AllIcons.General.GearPlain);
+        JMenuItem manage = new JMenuItem(envDrawer.isVisible() ? I18n.t("env.menu.collapse") : I18n.t("env.menu.expand"), AllIcons.General.GearPlain);
         manage.addActionListener(e -> toggleEnvDrawer());
         menu.add(manage);
         menu.show(anchor, 0, anchor.getHeight() + JBUI.scale(2));
@@ -493,7 +650,7 @@ final class DebugPanel extends JPanel implements Disposable {
             Schema.Input args = input(false);
             WorkbenchUi.copyToClipboard(WorkbenchUi.formatRedisCli(s, args));
             String old = source.getText();
-            source.setText("已复制");
+            source.setText(I18n.t("params.copied"));
             javax.swing.Timer t = new javax.swing.Timer(1200, ev -> source.setText(old));
             t.setRepeats(false);
             t.start();
@@ -510,7 +667,7 @@ final class DebugPanel extends JPanel implements Disposable {
             raw.setCaretPosition(0);
             jsonErrorLabel.setVisible(false);
         } catch (Exception ex) {
-            jsonErrorLabel.setText("JSON 格式错误：" + ex.getMessage());
+            jsonErrorLabel.setText(I18n.t("json.invalid", ex.getMessage()));
             jsonErrorLabel.setVisible(true);
         }
     }
@@ -537,30 +694,28 @@ final class DebugPanel extends JPanel implements Disposable {
         boolean offline = mode == Mode.OFFLINE;
         Profiles.Named prof = selected();
 
-        // Update Environment Strip appearance
         if (live) {
             envStrip.setColors(WorkbenchUi.DANGER_BG, WorkbenchUi.DANGER_BORDER);
-            modeBadge.setStyle("⚠ 真实 Redis", WorkbenchUi.LIVE_BG, WorkbenchUi.LIVE_FG, WorkbenchUi.DANGER_BORDER);
-            envSummary.setText((prof == null ? "未选择连接" : prof.name()) + " · 写入立即生效，不回滚");
+            modeBadge.setStyle(I18n.t("env.live.badge"), WorkbenchUi.LIVE_BG, WorkbenchUi.LIVE_FG, WorkbenchUi.DANGER_BORDER);
+            envSummary.setText(I18n.t("env.live.summary", prof == null ? I18n.t("env.live.unselected") : prof.name()));
             envSummary.setForeground(WorkbenchUi.DANGER_FG);
         } else if (offline) {
             envStrip.setColors(WorkbenchUi.CARD_BG, WorkbenchUi.CARD_BORDER);
-            modeBadge.setStyle("离线模式", WorkbenchUi.OFFLINE_BG, WorkbenchUi.OFFLINE_FG, null);
-            envSummary.setText("本地空快照 · 不连接 Redis");
+            modeBadge.setStyle(mode.shortLabel(), WorkbenchUi.OFFLINE_BG, WorkbenchUi.OFFLINE_FG, null);
+            envSummary.setText(I18n.t("env.offline.summary"));
             envSummary.setForeground(UIUtil.getContextHelpForeground());
         } else {
             envStrip.setColors(WorkbenchUi.CARD_BG, WorkbenchUi.CARD_BORDER);
-            modeBadge.setStyle("快照模式", WorkbenchUi.SNAPSHOT_BG, WorkbenchUi.SNAPSHOT_FG, null);
-            envSummary.setText(prof == null ? "请选择 Redis 连接" : prof.name() + (prof.profile().cluster() ? " (Cluster)" : ""));
+            modeBadge.setStyle(mode.shortLabel(), WorkbenchUi.SNAPSHOT_BG, WorkbenchUi.SNAPSHOT_FG, null);
+            envSummary.setText(prof == null ? I18n.t("env.snapshot.empty") : prof.name() + (prof.profile().cluster() ? " (Cluster)" : ""));
             envSummary.setForeground(UIUtil.getLabelForeground());
         }
 
-        // Update Ping badge & quickTestBtn visibility
         if (!offline && prof != null) {
             quickTestBtn.setVisible(true);
             Long ms = pingLatencyMs.get(prof.name());
             if (ms != null && !live) {
-                pingBadge.setText("● PING " + ms + "ms");
+                pingBadge.setText(I18n.t("env.ping.ok", ms));
                 pingBadge.setVisible(true);
             } else {
                 pingBadge.setVisible(false);
@@ -570,17 +725,15 @@ final class DebugPanel extends JPanel implements Disposable {
             pingBadge.setVisible(false);
         }
 
-        // Update Primary Debug / Run CTA styling for safety
         updatePrimaryActionStyle();
 
-        // Update Status Bar
         if (!busyState) {
             if (live) {
-                setStatus("警告 · 真实写入模式（不回滚）", WorkbenchUi.DOT_WARN, true);
+                setStatus(I18n.t("status.ready.live"), WorkbenchUi.DOT_WARN, true);
             } else if (offline) {
-                setStatus("就绪 · 离线执行，不连接 Redis", WorkbenchUi.DOT_READY, false);
+                setStatus(I18n.t("status.ready.offline"), WorkbenchUi.DOT_READY, false);
             } else {
-                setStatus("就绪 · 快照仅写入本地内存", WorkbenchUi.DOT_READY, false);
+                setStatus(I18n.t("status.ready.snapshot"), WorkbenchUi.DOT_READY, false);
             }
         }
     }
@@ -588,25 +741,25 @@ final class DebugPanel extends JPanel implements Disposable {
     private void updatePrimaryActionStyle() {
         boolean live = modes.getSelectedItem() == Mode.LIVE;
         if (busyState) {
-            debugBtn.setText("停止");
+            debugBtn.setText(I18n.t("ui.stop"));
             debugBtn.setIcon(AllIcons.Actions.Suspend);
             debugBtn.setKind(WorkbenchUi.PillButton.Kind.DANGER);
-            debugBtn.setToolTipText("取消当前执行或调试会话");
+            debugBtn.setToolTipText(I18n.t("ui.stop.tooltip"));
             debugBtn.setEnabled(true);
         } else if (live) {
-            debugBtn.setText("真实 Debug");
+            debugBtn.setText(I18n.t("ui.debug.live"));
             debugBtn.setIcon(AllIcons.General.Warning);
             debugBtn.setKind(WorkbenchUi.PillButton.Kind.DANGER);
-            debugBtn.setToolTipText("真实 Redis 调试 · 写入立即生效且不可回滚");
+            debugBtn.setToolTipText(I18n.t("ui.debug.live.tooltip"));
             debugBtn.setEnabled(selectedScript() != null);
         } else {
-            debugBtn.setText("Debug");
+            debugBtn.setText(I18n.t("ui.debug"));
             debugBtn.setIcon(AllIcons.Actions.StartDebugger);
             debugBtn.setKind(WorkbenchUi.PillButton.Kind.PRIMARY);
-            debugBtn.setToolTipText("启动内置 Lua 调试器（支持断点与单步）");
+            debugBtn.setToolTipText(I18n.t("ui.debug.tooltip"));
             debugBtn.setEnabled(selectedScript() != null);
         }
-        runBtn.setToolTipText(live ? "真实运行（立即写入 Redis，不回滚）" : "快速运行（不挂调试器）");
+        runBtn.setToolTipText(live ? I18n.t("ui.run.live.tooltip") : I18n.t("ui.run.tooltip"));
     }
 
     private void setStatus(String text, Color dotColor, boolean danger) {
@@ -639,14 +792,6 @@ final class DebugPanel extends JPanel implements Disposable {
         return c;
     }
 
-    private static void row(JPanel panel, int y, String label, Component control) {
-        JLabel l = new JLabel(label);
-        l.setFont(WorkbenchUi.uiFont(-1, false));
-        l.setForeground(UIUtil.getContextHelpForeground());
-        panel.add(l, cell(0, y, 0));
-        panel.add(control, cell(1, y, 1));
-    }
-
     private static void full(JPanel panel, int y, Component comp, int stretch) {
         GridBagConstraints c = cell(0, y, 1);
         c.gridwidth = 2;
@@ -669,8 +814,8 @@ final class DebugPanel extends JPanel implements Disposable {
             if (projectPath(s).equals(name)) return i;
             if (s.script().equals(name)) match = match == -1 ? i : -2;
         }
-        if (match == -2) throw new IllegalArgumentException("有多个同名脚本，请在用例中填写相对项目目录的完整路径");
-        if (match == -1) throw new IllegalArgumentException("项目中未找到用例对应的脚本");
+        if (match == -2) throw new IllegalArgumentException(I18n.t("panel.err.ambiguousCase"));
+        if (match == -1) throw new IllegalArgumentException(I18n.t("panel.err.caseNotFound"));
         return match;
     }
 
@@ -717,7 +862,7 @@ final class DebugPanel extends JPanel implements Disposable {
         String pass = new String(dialog.password.getPassword());
         boolean clear = dialog.clear.isSelected();
         dialog.password.setText("");
-        work("保存连接…", () -> {
+        work(I18n.t("status.savingConn"), () -> {
             if (clear || !pass.isEmpty()) n.password(clear ? null : pass);
             return n;
         }, saved -> {
@@ -726,15 +871,15 @@ final class DebugPanel extends JPanel implements Disposable {
             Profiles.write(all);
             pingLatencyMs.remove(saved.name());
             selectProfile(saved.name());
-            setStatus("连接已保存 · 可点击测试", WorkbenchUi.DOT_READY, false);
+            setStatus(I18n.t("status.savedConn"), WorkbenchUi.DOT_READY, false);
         });
     }
 
     void remove() {
         var n = selected();
         if (n == null) return;
-        if (Messages.showYesNoDialog(project, "移除本机连接和密码？", n.name(), Messages.getQuestionIcon()) != Messages.YES) return;
-        work("移除连接…", () -> { n.password(null); return n; }, old -> {
+        if (Messages.showYesNoDialog(project, I18n.t("dialog.removeConn.msg"), n.name(), Messages.getQuestionIcon()) != Messages.YES) return;
+        work(I18n.t("status.removingConn"), () -> { n.password(null); return n; }, old -> {
             var all = Profiles.read();
             all.remove(old.name());
             Profiles.write(all);
@@ -746,28 +891,28 @@ final class DebugPanel extends JPanel implements Disposable {
     void test() {
         var n = selected();
         if (n == null) {
-            setStatus("离线模式不需要连接，请先添加或选择连接", WorkbenchUi.DOT_WARN, false);
+            setStatus(I18n.t("status.offlineNoTest"), WorkbenchUi.DOT_WARN, false);
             return;
         }
         long start = System.nanoTime();
-        work("测试连接…", () -> {
+        work(I18n.t("status.testingConn"), () -> {
             Snapshots.ping(n.profile(), n.password());
             return Math.max(1L, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
         }, elapsed -> {
             pingLatencyMs.put(n.name(), elapsed);
             modeHint();
-            setStatus("PING 成功 · " + n.name() + " (" + elapsed + "ms)", WorkbenchUi.DOT_READY, false);
+            setStatus(I18n.t("status.pingOk", n.name(), elapsed), WorkbenchUi.DOT_READY, false);
         });
     }
 
     void refresh(Path chosen) {
         if (project.getBasePath() == null) return;
         if (active != null) {
-            setStatus("请先结束当前调试再切换脚本", WorkbenchUi.DOT_WARN, false);
+            setStatus(I18n.t("status.busySwitch"), WorkbenchUi.DOT_WARN, false);
             return;
         }
         Path target = chosen != null ? chosen : selectedScript() == null ? null : selectedScript().root().resolve(selectedScript().script());
-        work("扫描项目 Lua 文件…", () -> Schema.scan(Path.of(project.getBasePath())), all -> {
+        work(I18n.t("status.scanning"), () -> Schema.scan(Path.of(project.getBasePath())), all -> {
             rendering = true;
             scripts.removeAllItems();
             all.forEach(scripts::addItem);
@@ -777,7 +922,7 @@ final class DebugPanel extends JPanel implements Disposable {
             rendering = false;
             showFields();
             if (chosen != null && selected == null) {
-                setStatus("该文件不是已识别的 Redis 入口，请检查脚本目录和参数声明", WorkbenchUi.DOT_WARN, false);
+                setStatus(I18n.t("status.unrecognizedScript"), WorkbenchUi.DOT_WARN, false);
             }
         });
     }
@@ -800,7 +945,7 @@ final class DebugPanel extends JPanel implements Disposable {
                     .filter(bp -> bp.path().replace('\\', '/').equalsIgnoreCase(target))
                     .count();
             if (count > 0) {
-                bpBadge.setText("● " + count + " 断点");
+                bpBadge.setText(I18n.t("ui.breakpoints", count));
                 bpBadge.setVisible(true);
             } else {
                 bpBadge.setVisible(false);
@@ -853,6 +998,7 @@ final class DebugPanel extends JPanel implements Disposable {
         raw.setEditable(false);
         raw.setText("");
         jsonErrorLabel.setVisible(false);
+        lastReport = null;
         resultView.showEmpty();
         lastResultBar.setVisible(false);
         tabBar.setDot(2, null);
@@ -863,11 +1009,11 @@ final class DebugPanel extends JPanel implements Disposable {
             tabBar.setBadge(0, "");
             previewKeys.setText("KEYS: []");
             previewArgs.setText("ARGV: []");
-            WorkbenchUi.RoundedPanel empty = new WorkbenchUi.RoundedPanel(new BorderLayout(0, JBUI.scale(4)), 8, WorkbenchUi.SUBTLE_BG, WorkbenchUi.CARD_BORDER);
+            WorkbenchUi.RoundedPanel empty = new WorkbenchUi.RoundedPanel(new BorderLayout(0, JBUI.scale(4)), 8, WorkbenchUi.SUBTLE_BG, WorkbenchUi.CARD_BORDER).fitHeight();
             empty.setBorder(JBUI.Borders.empty(18, 12));
-            JLabel t = new JLabel("未发现 Redis Lua 脚本", SwingConstants.CENTER);
+            JLabel t = new JLabel(I18n.t("params.empty.title"), SwingConstants.CENTER);
             t.setFont(WorkbenchUi.uiFont(0, true));
-            JLabel sub = new JLabel("打开包含 KEYS、ARGV 或 redis.call 的项目后点击「刷新」", SwingConstants.CENTER);
+            JLabel sub = new JLabel(I18n.t("params.empty.subtitle"), SwingConstants.CENTER);
             sub.setFont(WorkbenchUi.uiFont(-1, false));
             sub.setForeground(UIUtil.getContextHelpForeground());
             empty.add(t, BorderLayout.NORTH);
@@ -878,12 +1024,11 @@ final class DebugPanel extends JPanel implements Disposable {
             GridBagConstraints glue = cell(0, 1, 1);
             glue.gridwidth = 3; glue.weighty = 1;
             fields.add(Box.createGlue(), glue);
-            setStatus("打开包含 KEYS、ARGV 或 redis.call 的项目后刷新", WorkbenchUi.DOT_WARN, false);
+            setStatus(I18n.t("params.empty.subtitle"), WorkbenchUi.DOT_WARN, false);
         } else {
             tabBar.setBadge(0, Integer.toString(s.fields().size()));
             int rowIdx = 0;
 
-            // Optional script title / dynamic banner
             if (!s.title().isBlank() || s.dynamic()) {
                 JPanel info = new JPanel(new BorderLayout(JBUI.scale(6), 0));
                 info.setOpaque(false);
@@ -895,7 +1040,7 @@ final class DebugPanel extends JPanel implements Disposable {
                 titleLbl.setToolTipText(projectPath(s));
                 info.add(titleLbl, BorderLayout.CENTER);
                 if (s.dynamic()) {
-                    info.add(new WorkbenchUi.PillBadge("动态参数 · 请核对 JSON", WorkbenchUi.DANGER_BG, WorkbenchUi.DANGER_FG, false), BorderLayout.EAST);
+                    info.add(new WorkbenchUi.PillBadge(I18n.t("params.dynamic.badge"), WorkbenchUi.DANGER_BG, WorkbenchUi.DANGER_FG, false), BorderLayout.EAST);
                 }
                 GridBagConstraints ic = cell(0, rowIdx++, 1);
                 ic.gridwidth = 3;
@@ -963,7 +1108,7 @@ final class DebugPanel extends JPanel implements Disposable {
             }
 
             if (s.fields().isEmpty()) {
-                JLabel noFields = new JLabel("该脚本无需参数，可直接运行或调试");
+                JLabel noFields = new JLabel(I18n.t("params.none"));
                 noFields.setFont(WorkbenchUi.uiFont(-1, false));
                 noFields.setForeground(UIUtil.getContextHelpForeground());
                 noFields.setBorder(JBUI.Borders.empty(12, 4));
@@ -988,7 +1133,7 @@ final class DebugPanel extends JPanel implements Disposable {
 
     Schema.Input input(boolean check) {
         Schema s = selectedScript();
-        if (s == null) throw new IllegalArgumentException("请先选择脚本");
+        if (s == null) throw new IllegalArgumentException(I18n.t("panel.err.selectScript"));
         if (custom.isSelected()) {
             Schema.Input args = Schema.Input.fromJson(raw.getText(), s.script());
             if (check) args.validate();
@@ -1016,7 +1161,7 @@ final class DebugPanel extends JPanel implements Disposable {
         if (custom.isSelected()) {
             validateManualJson();
             if (modes.getSelectedItem() != Mode.LIVE) {
-                setStatus("手动 JSON 模式 · 取消开关后恢复表单生成", WorkbenchUi.DOT_BUSY, false);
+                setStatus(I18n.t("status.manual"), WorkbenchUi.DOT_BUSY, false);
             }
             return;
         }
@@ -1042,7 +1187,7 @@ final class DebugPanel extends JPanel implements Disposable {
             int argPos = s.args().indexOf(f.name());
             String actual = argPos >= 0 && argPos < built.argv().size() ? built.argv().get(argPos) : "";
             String suffix = f.hint().isBlank() ? "" : "  ·  " + f.hint();
-            lbl.setText((actual.isEmpty() ? "" : "实际传入: " + actual) + suffix);
+            lbl.setText((actual.isEmpty() ? "" : I18n.t("params.actual", actual)) + suffix);
         }
     }
 
@@ -1052,7 +1197,7 @@ final class DebugPanel extends JPanel implements Disposable {
             if (read) {
                 if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
                 var path = chooser.getSelectedFile().toPath();
-                if (Files.size(path) > 2_000_000) throw new IllegalArgumentException("用例文件过大");
+                if (Files.size(path) > 2_000_000) throw new IllegalArgumentException(I18n.t("panel.err.caseTooLarge"));
                 String json = Files.readString(path);
                 String script = JsonParser.parseString(json).getAsJsonObject().get("script").getAsString();
                 int i = caseIndex(script);
@@ -1070,7 +1215,7 @@ final class DebugPanel extends JPanel implements Disposable {
                 chooser.setSelectedFile(new java.io.File("case.local.json"));
                 if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
                     Files.writeString(chooser.getSelectedFile().toPath(), payload, StandardOpenOption.CREATE_NEW);
-                    setStatus("已保存用例 · " + chooser.getSelectedFile().getName(), WorkbenchUi.DOT_READY, false);
+                    setStatus(I18n.t("status.caseSaved", chooser.getSelectedFile().getName()), WorkbenchUi.DOT_READY, false);
                 }
             }
         } catch (Exception e) {
@@ -1089,23 +1234,21 @@ final class DebugPanel extends JPanel implements Disposable {
             var profile = selected();
             Mode mode = (Mode) modes.getSelectedItem();
             boolean live = mode == Mode.LIVE;
-            if (mode != Mode.OFFLINE && profile == null) throw new IllegalArgumentException("请先选择 Redis 连接");
+            if (mode != Mode.OFFLINE && profile == null) throw new IllegalArgumentException(I18n.t("panel.err.selectConn"));
             if (live && Messages.showYesNoDialog(project,
-                    "连接 " + profile.name() + "\n地址 " + profile.profile().nodes() + "\n目标 KEYS\n" +
-                    String.join("\n", args.keys()) +
-                    "\n\nLua 的读写将直接作用于 Redis。写入立即生效，停止和异常不会回滚。" +
-                    "\n断点暂停期间其他客户端可以修改数据，整段脚本不具备原子性。",
-                    "执行真实 Redis 读写", "执行真实读写", "取消", Messages.getWarningIcon()) != Messages.YES) return;
+                    I18n.t("dialog.live.msg", profile.name(), profile.profile().nodes(), String.join("\n", args.keys())),
+                    I18n.t("dialog.live.title"), I18n.t("dialog.live.ok"), I18n.t("dialog.live.cancel"),
+                    Messages.getWarningIcon()) != Messages.YES) return;
             var points = debugging ? IdeaDebug.lines(project) : List.<Session.Breakpoint>of();
             updateBreakpointBadge(s);
             Path runtime = IdeaDebug.runtime();
             if (!Files.isRegularFile(runtime.resolve("lua.exe")) || !System.getProperty("os.name").startsWith("Windows")) {
-                throw new IllegalStateException("当前安装包需要 Windows x64");
+                throw new IllegalStateException(I18n.t("panel.err.winOnly"));
             }
             int ticket = epoch + 1;
             long startNs = System.nanoTime();
-            String sourceName = mode == Mode.OFFLINE ? "离线" : profile.name();
-            work(live ? "准备真实 Redis 读写…" : mode == Mode.OFFLINE ? "准备离线快照…" : "只读获取 Redis 快照…", () -> {
+            String sourceName = mode == Mode.OFFLINE ? I18n.t("session.source.offline") : profile.name();
+            work(live ? I18n.t("status.prepLive") : mode == Mode.OFFLINE ? I18n.t("status.prepOffline") : I18n.t("status.prepSnapshot"), () -> {
                 var db = mode == Mode.SNAPSHOT ? Snapshots.read(profile.profile(), profile.password(), args.keys()) : Snapshots.empty(args.keys());
                 var req = Session.prepare(s, args, db, points, live);
                 try (Session session = new Session();
@@ -1115,7 +1258,7 @@ final class DebugPanel extends JPanel implements Disposable {
                     if (debugging) {
                         ApplicationManager.getApplication().invokeAndWait(() -> {
                             if (ticket != epoch || disposed) return;
-                            setStatus(live ? "真实 Redis 调试中 · 写入立即生效" : "本地调试中 · 等待业务断点或执行结果",
+                            setStatus(live ? I18n.t("status.debugLive") : I18n.t("status.debugLocal"),
                                     live ? WorkbenchUi.DOT_WARN : WorkbenchUi.DOT_BUSY, live);
                             IdeaDebug.launch(project, runtime, session, s.toString());
                         });
@@ -1128,21 +1271,18 @@ final class DebugPanel extends JPanel implements Disposable {
                 }
             }, report -> {
                 if (report == null) return;
+                lastReport = report;
                 resultView.showReport(report);
                 tabBar.setDot(2, !report.success() ? WorkbenchUi.DOT_ERROR : live ? WorkbenchUi.DOT_WARN : WorkbenchUi.DOT_READY);
                 tabBar.setSelectedIndex(2);
-
-                String snippet = report.success() ? report.returnValue() : "执行失败";
-                if (snippet.length() > 26) snippet = snippet.substring(0, 25) + "…";
-                lastResultText.setText("上次结果 · " + snippet + " · 写操作 " + report.writes() + " · " + report.elapsedMs() + "ms");
-                lastResultBar.setVisible(true);
+                refreshLastResultBar();
 
                 if (!report.success()) {
-                    setStatus(live ? "真实执行失败 · 查看错误详情" : "本地执行失败 · 查看错误详情", WorkbenchUi.DOT_ERROR, true);
+                    setStatus(live ? I18n.t("status.doneLiveFail") : I18n.t("status.doneLocalFail"), WorkbenchUi.DOT_ERROR, true);
                 } else if (live) {
-                    setStatus("真实执行结束 · 已完成的命令已生效 (" + report.elapsedMs() + "ms)", WorkbenchUi.DOT_WARN, true);
+                    setStatus(I18n.t("status.doneLiveOk", report.elapsedMs()), WorkbenchUi.DOT_WARN, true);
                 } else {
-                    setStatus("执行结束 · 没有回写 Redis (" + report.elapsedMs() + "ms)", WorkbenchUi.DOT_READY, false);
+                    setStatus(I18n.t("status.doneLocalOk", report.elapsedMs()), WorkbenchUi.DOT_READY, false);
                 }
             });
         } catch (Exception ex) {
@@ -1179,10 +1319,11 @@ final class DebugPanel extends JPanel implements Disposable {
 
     void error(Exception e) {
         String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        lastReport = null;
         resultView.showError(msg);
         tabBar.setDot(2, WorkbenchUi.DOT_ERROR);
         tabBar.setSelectedIndex(2);
-        setStatus("操作失败 · 详见结果页", WorkbenchUi.DOT_ERROR, true);
+        setStatus(I18n.t("status.errorSeeResult"), WorkbenchUi.DOT_ERROR, true);
     }
 
     void cancel() {
@@ -1192,12 +1333,13 @@ final class DebugPanel extends JPanel implements Disposable {
         if (previous != null) previous.close();
         busy(false);
         boolean live = modes.getSelectedItem() == Mode.LIVE;
-        setStatus(live ? "已取消 · 真实写入不会回滚" : "已取消 · 调试会话已停止",
+        setStatus(live ? I18n.t("status.cancelledLive") : I18n.t("status.cancelledLocal"),
                 live ? WorkbenchUi.DOT_WARN : WorkbenchUi.DOT_READY, live);
     }
 
     @Override public void dispose() {
         disposed = true;
+        I18n.removeListener(localeListener);
         cancel();
     }
 }

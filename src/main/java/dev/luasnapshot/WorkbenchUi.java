@@ -374,6 +374,10 @@ final class WorkbenchUi {
             if (index >= 0 && index < items.size()) items.get(index).setCount(count);
         }
 
+        void setTitle(int index, String title) {
+            if (index >= 0 && index < items.size()) items.get(index).setTitle(title);
+        }
+
         void setDot(int index, Color dotColor) {
             if (index >= 0 && index < items.size()) items.get(index).setDotColor(dotColor);
         }
@@ -407,6 +411,12 @@ final class WorkbenchUi {
                     @Override public void mouseEntered(MouseEvent e) { hovered = true; repaint(); }
                     @Override public void mouseExited(MouseEvent e) { hovered = false; repaint(); }
                 });
+            }
+
+            void setTitle(String title) {
+                titleLabel.setText(title);
+                revalidate();
+                repaint();
             }
 
             void setCount(String count) {
@@ -547,6 +557,8 @@ final class WorkbenchUi {
         private final JPanel body = new JPanel();
         private final JBScrollPane scroll;
         private String rawText = "";
+        private Session.Report lastReport;
+        private String lastError;
 
         ResultView() {
             super(new BorderLayout());
@@ -565,16 +577,24 @@ final class WorkbenchUi {
 
         String rawText() { return rawText; }
 
+        void refreshLocale() {
+            if (lastReport != null) showReport(lastReport);
+            else if (lastError != null) showError(lastError);
+            else showEmpty();
+        }
+
         void showEmpty() {
             rawText = "";
+            lastReport = null;
+            lastError = null;
             body.removeAll();
             RoundedPanel empty = new RoundedPanel(new BorderLayout(0, JBUI.scale(4)), 8, SUBTLE_BG, CARD_BORDER).fitHeight();
             empty.setBorder(JBUI.Borders.empty(18, 14));
             empty.setAlignmentX(Component.LEFT_ALIGNMENT);
-            JLabel title = new JLabel("尚无执行结果");
+            JLabel title = new JLabel(I18n.t("result.empty.title"));
             title.setFont(uiFont(0, true));
             title.setHorizontalAlignment(SwingConstants.CENTER);
-            JLabel sub = new JLabel("点击顶部 Debug 或 ▶ 运行，查看返回值与 Redis 数据 Diff");
+            JLabel sub = new JLabel(I18n.t("result.empty.subtitle"));
             sub.setFont(uiFont(-1, false));
             sub.setForeground(UIUtil.getContextHelpForeground());
             sub.setHorizontalAlignment(SwingConstants.CENTER);
@@ -587,24 +607,28 @@ final class WorkbenchUi {
 
         void showError(String message) {
             rawText = message == null ? "" : message;
+            lastReport = null;
+            lastError = rawText;
             body.removeAll();
             RoundedPanel banner = new RoundedPanel(new BorderLayout(JBUI.scale(8), 0), 8, DANGER_BG, DANGER_BORDER).fitHeight();
             banner.setBorder(JBUI.Borders.empty(8, 10));
             banner.setAlignmentX(Component.LEFT_ALIGNMENT);
-            JLabel title = new JLabel("操作失败", AllIcons.General.Error, SwingConstants.LEFT);
+            JLabel title = new JLabel(I18n.t("result.error.title"), AllIcons.General.Error, SwingConstants.LEFT);
             title.setFont(uiFont(0, true));
             title.setForeground(DANGER_FG);
             banner.add(title, BorderLayout.WEST);
-            banner.add(copyButton("复制", rawText), BorderLayout.EAST);
+            banner.add(copyButton(I18n.t("result.copy"), rawText), BorderLayout.EAST);
             body.add(banner);
             body.add(Box.createVerticalStrut(JBUI.scale(8)));
-            body.add(codeCard("错误详情", rawText, DANGER_FG));
+            body.add(codeCard(I18n.t("result.error.details"), rawText, DANGER_FG));
             body.add(Box.createVerticalGlue());
             refresh();
         }
 
         void showReport(Session.Report report) {
             rawText = report.rawText();
+            lastReport = report;
+            lastError = null;
             body.removeAll();
 
             // 1. 顶部汇总条
@@ -615,20 +639,20 @@ final class WorkbenchUi {
             summary.setAlignmentX(Component.LEFT_ALIGNMENT);
             JPanel meta = new JPanel(new FlowLayout(FlowLayout.LEADING, JBUI.scale(8), 0));
             meta.setOpaque(false);
-            JLabel badge = new JLabel(ok ? "执行成功" : "执行失败",
+            JLabel badge = new JLabel(ok ? I18n.t("result.success") : I18n.t("result.failed"),
                     ok ? AllIcons.General.InspectionsOK : AllIcons.General.Error, SwingConstants.LEFT);
             badge.setFont(uiFont(0, true));
             badge.setForeground(ok ? SUCCESS_FG : DANGER_FG);
             meta.add(badge);
             meta.add(metaText(report.elapsedMs() + " ms"));
             if (report.live()) {
-                meta.add(metaText("真实写入 " + report.writes()));
+                meta.add(metaText(I18n.t("result.liveWrites", report.writes())));
             } else {
-                meta.add(metaText("命中 " + report.hits() + "/" + report.totalKeys()));
-                meta.add(metaText("本地写 " + report.writes()));
+                meta.add(metaText(I18n.t("result.hits", report.hits(), report.totalKeys())));
+                meta.add(metaText(I18n.t("result.localWrites", report.writes())));
             }
             summary.add(meta, BorderLayout.CENTER);
-            summary.add(copyButton("复制报告", rawText), BorderLayout.EAST);
+            summary.add(copyButton(I18n.t("result.copyReport"), rawText), BorderLayout.EAST);
             body.add(summary);
             body.add(Box.createVerticalStrut(JBUI.scale(8)));
 
@@ -637,7 +661,7 @@ final class WorkbenchUi {
                 RoundedPanel warn = new RoundedPanel(new BorderLayout(), 6, DANGER_BG, DANGER_BORDER).fitHeight();
                 warn.setBorder(JBUI.Borders.empty(6, 10));
                 warn.setAlignmentX(Component.LEFT_ALIGNMENT);
-                JLabel wl = new JLabel("真实 Redis · 已执行的写入立即生效且不会自动回滚", AllIcons.General.Warning, SwingConstants.LEFT);
+                JLabel wl = new JLabel(I18n.t("result.liveWarn"), AllIcons.General.Warning, SwingConstants.LEFT);
                 wl.setFont(uiFont(-1, false));
                 wl.setForeground(DANGER_FG);
                 warn.add(wl, BorderLayout.CENTER);
@@ -647,7 +671,7 @@ final class WorkbenchUi {
 
             // 3. 返回值 / Lua 错误卡片
             if (ok) {
-                body.add(codeCard("返回值 (Return Value)", report.returnValue(), UIUtil.getLabelForeground()));
+                body.add(codeCard(I18n.t("result.returnValue"), report.returnValue(), UIUtil.getLabelForeground()));
             } else {
                 body.add(codeCard("Lua Error", report.error(), DANGER_FG));
             }
@@ -655,18 +679,17 @@ final class WorkbenchUi {
 
             // 4. Key 数据变化 Diff 卡片
             if (ok && !report.live()) {
-                JLabel section = new JLabel("数据变化 Diff (" + report.diffs().size() + " Key)");
+                JLabel section = new JLabel(I18n.t("result.diffSection", report.diffs().size()));
                 section.setFont(uiFont(-1, true));
                 section.setForeground(UIUtil.getContextHelpForeground());
                 section.setBorder(JBUI.Borders.empty(2, 2, 4, 0));
                 section.setAlignmentX(Component.LEFT_ALIGNMENT);
                 body.add(section);
                 if (report.diffs().isEmpty()) {
-                    RoundedPanel none = new RoundedPanel(new BorderLayout(), 6, SUBTLE_BG, CARD_BORDER);
+                    RoundedPanel none = new RoundedPanel(new BorderLayout(), 6, SUBTLE_BG, CARD_BORDER).fitHeight();
                     none.setBorder(JBUI.Borders.empty(8, 10));
                     none.setAlignmentX(Component.LEFT_ALIGNMENT);
-                    none.setMaximumSize(new Dimension(Integer.MAX_VALUE, JBUI.scale(36)));
-                    JLabel nl = new JLabel("无 Key 数据变化");
+                    JLabel nl = new JLabel(I18n.t("result.noDiff"));
                     nl.setFont(uiFont(-1, false));
                     nl.setForeground(UIUtil.getContextHelpForeground());
                     none.add(nl, BorderLayout.CENTER);
@@ -698,7 +721,7 @@ final class WorkbenchUi {
             btn.addActionListener(e -> {
                 copyToClipboard(text);
                 String old = btn.getText();
-                btn.setText("已复制");
+                btn.setText(I18n.t("params.copied"));
                 javax.swing.Timer t = new javax.swing.Timer(1200, ev -> btn.setText(old));
                 t.setRepeats(false);
                 t.start();
@@ -716,7 +739,7 @@ final class WorkbenchUi {
             t.setFont(uiFont(-1, true));
             t.setForeground(UIUtil.getContextHelpForeground());
             head.add(t, BorderLayout.WEST);
-            head.add(copyButton("复制", content), BorderLayout.EAST);
+            head.add(copyButton(I18n.t("result.copy"), content), BorderLayout.EAST);
             card.add(head, BorderLayout.NORTH);
 
             JTextArea area = new JTextArea(content);
@@ -814,13 +837,13 @@ final class WorkbenchUi {
             RoundedPanel card = new RoundedPanel(new BorderLayout(0, JBUI.scale(5)), 8, CARD_BG, CARD_BORDER).fitHeight();
             card.setBorder(JBUI.Borders.empty(6, 10));
             card.setAlignmentX(Component.LEFT_ALIGNMENT);
-            JLabel head = new JLabel("执行日志 (" + count + ")", AllIcons.General.ArrowRight, SwingConstants.LEFT);
+            JLabel head = new JLabel(I18n.t("result.logsTitle", count), AllIcons.General.ArrowRight, SwingConstants.LEFT);
             head.setFont(uiFont(-1, true));
             head.setForeground(UIUtil.getContextHelpForeground());
             head.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             card.add(head, BorderLayout.NORTH);
 
-            JTextArea logArea = new JTextArea(count == 0 ? "无日志输出" : logsJson);
+            JTextArea logArea = new JTextArea(count == 0 ? I18n.t("result.noLogs") : logsJson);
             logArea.setEditable(false);
             logArea.setFont(monoFont(-1));
             logArea.setBackground(CODE_BG);

@@ -11,18 +11,18 @@ final class Snapshots {
     record Value(long ttl, Map<String,String> fields, String value) {}
     record Profile(String nodes, String user, boolean cluster, boolean tls) {
         List<Node> endpoints() {
-            if (nodes.isBlank()) throw new IllegalArgumentException("请先设置 Redis 地址");
+            if (nodes.isBlank()) throw new IllegalArgumentException(I18n.t("redis.err.noNodes"));
             List<Node> result = Arrays.stream(nodes.strip().split("[,，\\s]+")).map(Node::parse).distinct().toList();
             if (result.size()>16 || (!cluster && result.size()!=1))
-                throw new IllegalArgumentException("单节点填写一个地址，集群最多填写 16 个节点");
+                throw new IllegalArgumentException(I18n.t("redis.err.nodeCount"));
             return result;
         }
     }
     private record Node(String host, int port) {
         static Node parse(String s) {
-            if (!s.matches("[\\w.-]+:\\d{1,5}")) throw new IllegalArgumentException("地址格式为 host:port，多个节点用逗号分隔");
+            if (!s.matches("[\\w.-]+:\\d{1,5}")) throw new IllegalArgumentException(I18n.t("redis.err.nodeFormat"));
             int port = Integer.parseInt(s.substring(s.indexOf(':')+1));
-            if (port<1 || port>65535) throw new IllegalArgumentException("Redis 端口无效");
+            if (port<1 || port>65535) throw new IllegalArgumentException(I18n.t("redis.err.port"));
             return new Node(s.substring(0,s.indexOf(':')),port);
         }
     }
@@ -48,15 +48,15 @@ final class Snapshots {
             this.profile=profile;this.password=password;this.keys=Set.copyOf(keys);
             profile.endpoints();
             if(this.keys.size()>32 || keys.stream().anyMatch(k->k.isBlank()||k.length()>2048))
-                throw new IllegalArgumentException("超出允许的 Key 范围");
+                throw new IllegalArgumentException(I18n.t("redis.err.keyScope"));
         }
         Object call(List<String> args) throws IOException {
-            if(args.size()<2 || args.size()>20002) throw new IOException("Redis 参数数量异常");
+            if(args.size()<2 || args.size()>20002) throw new IOException(I18n.t("redis.err.argCount"));
             String cmd=args.getFirst().toUpperCase(Locale.ROOT);
-            if(!COMMANDS.contains(cmd)) throw new IOException("真实模式暂不支持命令 "+cmd);
+            if(!COMMANDS.contains(cmd)) throw new IOException(I18n.t("redis.err.unsupportedCmd", cmd));
             int keyCount=cmd.equals("DEL")||cmd.equals("EXISTS")?args.size()-1:1;
             for(int i=1;i<=keyCount;i++) if(!keys.contains(args.get(i)))
-                throw new IOException("只允许访问本次 KEYS 声明的 Key");
+                throw new IOException(I18n.t("redis.err.undeclaredKey"));
             var allowed=profile.endpoints();
             Node target=allowed.getFirst();
             for(int redirects=0;;redirects++) {
@@ -79,12 +79,12 @@ final class Snapshots {
     }
     private static final class Redirect extends IOException {
         final Node node;
-        Redirect(Node n) {super("槽位所属主节点未配置，Redis 返回 "+n.host+":"+n.port+"，请在集群设置中补全主节点地址");node=n;}
+        Redirect(Node n) {super(I18n.t("redis.err.redirectUnlisted", n.host+":"+n.port));node=n;}
     }
     private static Node redirectTarget(Profile profile,List<Node> allowed,Redirect move,int redirects) throws IOException {
         String endpoint=move.node.host+":"+move.node.port;
-        if(!profile.cluster) throw new IOException("Redis 返回集群重定向，请启用 Redis Cluster。目标节点 "+endpoint,move);
-        if(redirects>=2) throw new IOException("Redis 连续重定向超过限制，请检查集群状态。目标节点 "+endpoint,move);
+        if(!profile.cluster) throw new IOException(I18n.t("redis.err.clusterDisabled", endpoint),move);
+        if(redirects>=2) throw new IOException(I18n.t("redis.err.redirectLimit", endpoint),move);
         for(Node node:allowed)
             if(node.port==move.node.port && node.host.equalsIgnoreCase(move.node.host)) return node;
         for(Node node:allowed) {
@@ -113,7 +113,7 @@ final class Snapshots {
             for (String key : keys) {
                 if (result.containsKey(key)) continue;
                 if (key.isBlank() || key.length()>2048 || result.size()>=32)
-                    throw new IOException("超出允许的 Key 范围");
+                    throw new IOException(I18n.t("redis.err.keyScope"));
                 for (int i=0;;i++) {
                     Connection c = active.get(target);
                     if (c==null) {
@@ -160,7 +160,7 @@ final class Snapshots {
                 if (user.isBlank()) call(Read.AUTH,password);
                 else call(Read.AUTH,user,password);
             }
-            if (!"PONG".equals(call(Read.PING))) throw new IOException("Redis PING 失败");
+            if (!"PONG".equals(call(Read.PING))) throw new IOException(I18n.t("redis.err.pingFail"));
         }
         Value snapshot(String key) throws IOException {
             String type = call(Read.TYPE,key);
@@ -169,36 +169,36 @@ final class Snapshots {
                 send(Read.GET,key);
                 String data = bulk();
                 long ttl = Long.parseLong(call(Read.PTTL,key));
-                if (ttl==-2) throw new IOException("读取期间 Key 已过期，请重试");
+                if (ttl==-2) throw new IOException(I18n.t("redis.err.keyExpired"));
                 return new Value(ttl,Map.of(),data);
             }
-            if (!type.equals("hash")) throw new IOException("当前支持 String 和 Hash，检测到 " + type);
+            if (!type.equals("hash")) throw new IOException(I18n.t("redis.err.unsupportedType", type));
             int count = Integer.parseInt(call(Read.HLEN,key));
-            if (count>10000) throw new IOException("Hash 超过 10000 个字段");
+            if (count>10000) throw new IOException(I18n.t("redis.err.hashTooLarge"));
             Map<String,String> fields = new LinkedHashMap<>();
             if (count!=0) {
                 send(Read.HGETALL,key);
                 String line = line();
-                if (!line.equals("*"+(count*2))) throw new IOException("Hash 长度变化，请重试");
+                if (!line.equals("*"+(count*2))) throw new IOException(I18n.t("redis.err.hashChanged"));
                 for (int i=0;i<count;i++) fields.put(bulk(),bulk());
             }
             long ttl = Long.parseLong(call(Read.PTTL,key));
-            if ((ttl==-2) != fields.isEmpty()) throw new IOException("读取期间 Key 发生变化，请重试");
+            if ((ttl==-2) != fields.isEmpty()) throw new IOException(I18n.t("redis.err.keyChanged"));
             return new Value(ttl,fields,null);
         }
         String bulk() throws IOException {
             String line = line();
-            if (!line.startsWith("$")) throw new IOException("预期 Redis 文本字段");
+            if (!line.startsWith("$")) throw new IOException(I18n.t("redis.err.bulkExpected"));
             int n = Integer.parseInt(line.substring(1));
-            if (n<0 || (budget-=n)<0) throw new IOException("单节点快照超过 8 MiB");
+            if (n<0 || (budget-=n)<0) throw new IOException(I18n.t("redis.err.snapshotLimit"));
             byte[] bytes = input.readNBytes(n);
-            if (bytes.length!=n || input.read()!=13 || input.read()!=10) throw new EOFException("Redis 响应不完整");
+            if (bytes.length!=n || input.read()!=13 || input.read()!=10) throw new EOFException(I18n.t("redis.err.incomplete"));
             return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
         }
         String call(Read command,String... args) throws IOException {
             send(command,args);
             String response=line();
-            if (!response.startsWith("+") && !response.startsWith(":")) throw new IOException("Redis 响应类型异常");
+            if (!response.startsWith("+") && !response.startsWith(":")) throw new IOException(I18n.t("redis.err.respType"));
             return response.substring(1);
         }
         void send(Read command,String... args) throws IOException {
@@ -215,7 +215,7 @@ final class Snapshots {
             output.flush();
         }
         Object response(int depth) throws IOException {
-            if(depth>8) throw new IOException("Redis 响应嵌套过深");
+            if(depth>8) throw new IOException(I18n.t("redis.err.respDepth"));
             String text=line();
             return switch(text.charAt(0)) {
                 case '+' -> Map.of("ok",text.substring(1));
@@ -223,20 +223,20 @@ final class Snapshots {
                 case '$' -> {
                     int n=Integer.parseInt(text.substring(1));
                     if(n==-1) yield false;
-                    if(n<0 || (budget-=n)<0) throw new IOException("Redis 响应超过 8 MiB");
+                    if(n<0 || (budget-=n)<0) throw new IOException(I18n.t("redis.err.respLimit"));
                     byte[] bytes=input.readNBytes(n);
-                    if(bytes.length!=n||input.read()!=13||input.read()!=10) throw new EOFException("Redis 响应不完整");
+                    if(bytes.length!=n||input.read()!=13||input.read()!=10) throw new EOFException(I18n.t("redis.err.incomplete"));
                     yield StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
                 }
                 case '*' -> {
                     int count=Integer.parseInt(text.substring(1));
                     if(count==-1) yield false;
-                    if(count<0||count>20000) throw new IOException("Redis 数组过大");
+                    if(count<0||count>20000) throw new IOException(I18n.t("redis.err.arrayTooLarge"));
                     var list=new ArrayList<Object>();
                     for(int i=0;i<count;i++) list.add(response(depth+1));
                     yield list;
                 }
-                default -> throw new IOException("Redis 响应类型异常");
+                default -> throw new IOException(I18n.t("redis.err.respType"));
             };
         }
         void ascii(String s) throws IOException {output.write(s.getBytes(StandardCharsets.US_ASCII));}
@@ -244,9 +244,9 @@ final class Snapshots {
             StringBuilder b = new StringBuilder();
             while (true) {
                 int ch=input.read();
-                if (ch<0 || b.length()>2048) throw new IOException("Redis 响应异常");
+                if (ch<0 || b.length()>2048) throw new IOException(I18n.t("redis.err.respInvalid"));
                 if (ch==13) {
-                    if (input.read()!=10) throw new IOException("Redis 行结束符异常");
+                    if (input.read()!=10) throw new IOException(I18n.t("redis.err.eol"));
                     break;
                 }
                 b.append((char)ch);
@@ -256,10 +256,10 @@ final class Snapshots {
             if (s.startsWith("-")) {
                 String code=s.split(" ",2)[0];
                 throw new IOException(switch(code) {
-                    case "-NOAUTH","-WRONGPASS" -> "Redis 认证失败，请检查账号密码";
-                    case "-NOPERM" -> "Redis 账号无此命令或 Key 的访问权限";
-                    case "-WRONGTYPE" -> "读取期间 Key 类型发生变化";
-                    default -> "Redis 命令失败，请检查地址、权限与协议";
+                    case "-NOAUTH","-WRONGPASS" -> I18n.t("redis.err.auth");
+                    case "-NOPERM" -> I18n.t("redis.err.noperm");
+                    case "-WRONGTYPE" -> I18n.t("redis.err.wrongtype");
+                    default -> I18n.t("redis.err.cmdFail");
                 });
             }
             return s;

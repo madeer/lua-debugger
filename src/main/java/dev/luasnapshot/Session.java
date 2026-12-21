@@ -48,10 +48,10 @@ final class Session implements AutoCloseable {
     // 静态 require 仅收集当前项目脚本根目录内的 Lua 文本，避免本机包搜索路径介入。
     private static void load(Path root,Path file,Request req) throws IOException {
         Path real=file.toRealPath();
-        if (!real.startsWith(root) || !real.toString().endsWith(".lua")) throw new IOException("脚本超出项目目录");
+        if (!real.startsWith(root) || !real.toString().endsWith(".lua")) throw new IOException(I18n.t("session.err.outOfRoot"));
         String relative=root.relativize(real).toString().replace('\\','/');
         if (req.sources.containsKey(relative)) return;
-        if (req.sources.size()>=64 || Files.size(real)>1024*1024) throw new IOException("依赖过多或文件超过 1 MiB");
+        if (req.sources.size()>=64 || Files.size(real)>1024*1024) throw new IOException(I18n.t("session.err.depLimit"));
         String source=Files.readString(real).replaceFirst("^\uFEFF","");
         req.sources.put(relative,new Source(real.toString().replace('\\','/'),source));
         var matcher=IMPORT.matcher(source);
@@ -74,7 +74,7 @@ final class Session implements AutoCloseable {
     }
 
     synchronized void start(Path executable,Path launcher) throws IOException {
-        if(closed) throw new IOException("会话已关闭");
+        if(closed) throw new IOException(I18n.t("session.err.closed"));
         ProcessBuilder pb=new ProcessBuilder(executable.toString(),launcher.toString()).directory(directory.toFile());
         pb.environment().keySet().removeIf(k->k.toUpperCase(Locale.ROOT).startsWith("LUA_"));
         pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
@@ -88,10 +88,10 @@ final class Session implements AutoCloseable {
     JsonObject exchange(Request request, boolean debug,Snapshots.Live live) throws IOException {
         try(Socket s=server.accept()) {
             peer=s;
-            if(closed) throw new IOException("调试会话已取消");
+            if(closed) throw new IOException(I18n.t("session.err.cancelled"));
             s.setSoTimeout(5000);
             InputStream in = new BufferedInputStream(s.getInputStream());
-            if(!token.equals(readLine(in,64))) throw new IOException("本机会话校验失败");
+            if(!token.equals(readLine(in,64))) throw new IOException(I18n.t("session.err.authFailed"));
             Files.deleteIfExists(directory.resolve("ticket"));
             s.setSoTimeout(debug?3_600_000:15_000);
             OutputStream out=s.getOutputStream();
@@ -102,15 +102,15 @@ final class Session implements AutoCloseable {
                 if(!reply.has("redis")) return reply;
                 JsonObject answer=new JsonObject();
                 try {
-                    if(live==null) throw new IOException("当前模式禁止远程命令");
+                    if(live==null) throw new IOException(I18n.t("session.err.remoteForbidden"));
                     var args=new ArrayList<String>();
                     for(var arg:reply.getAsJsonArray("redis")) {
-                        if(!arg.isJsonPrimitive()||!arg.getAsJsonPrimitive().isString()) throw new IOException("Redis 参数必须是字符串");
+                        if(!arg.isJsonPrimitive()||!arg.getAsJsonPrimitive().isString()) throw new IOException(I18n.t("session.err.argString"));
                         args.add(arg.getAsString());
                     }
                     answer.add("result",JSON.toJsonTree(live.call(args)));
                 } catch(IOException|IllegalArgumentException ex) {
-                    answer.addProperty("error",ex.getMessage()+"。真实模式发生错误时，之前完成的写入仍然生效，网络错误可能导致最后一条命令结果未知。");
+                    answer.addProperty("error",I18n.t("session.err.livePartial", ex.getMessage()));
                 }
                 out.write((JSON.toJson(answer)+"\n").getBytes(StandardCharsets.UTF_8));out.flush();
             }
@@ -121,11 +121,11 @@ final class Session implements AutoCloseable {
         var buf=new ByteArrayOutputStream();
         for(int n=0;n<max;n++) {
             int b=in.read();
-            if(b<0) throw new EOFException("Lua 已退出，请检查调试控制台");
+            if(b<0) throw new EOFException(I18n.t("session.err.luaExited"));
             if(b==10) return buf.toString(StandardCharsets.UTF_8);
             buf.write(b);
         }
-        throw new IOException("本地响应超过限制");
+        throw new IOException(I18n.t("session.err.respLimit"));
     }
     void onClose(Runnable closer) { this.closer = closer; }
     synchronized public void close() {
@@ -156,7 +156,7 @@ final class Session implements AutoCloseable {
         long hits = request.db.values().stream().filter(v -> v.ttl() != -2).count();
         int writes = reply.has("writes") && reply.get("writes").isJsonPrimitive() ? reply.get("writes").getAsInt() : 0;
         String returnValue = success ? JSON.toJson(reply.get("result")) : "";
-        String error = success ? "" : (reply.has("result") ? reply.get("result").getAsString() : "未知错误");
+        String error = success ? "" : (reply.has("result") ? reply.get("result").getAsString() : I18n.t("session.err.unknown"));
         List<KeyDiff> diffs = new ArrayList<>();
         if (success && !request.live && reply.has("db") && reply.get("db").isJsonObject()) {
             JsonObject after = reply.getAsJsonObject("db");
@@ -190,7 +190,7 @@ final class Session implements AutoCloseable {
             logCount = arr.size();
             if (logCount > 0) logsJson = PRETTY.toJson(arr);
         }
-        String raw = (sourceName) + (request.live ? " · 真实远程读写\n\n" : "  ·  命中 " + hits + "/" + request.db.size() + "  ·  本地执行\n\n") + report(request, reply);
+        String raw = sourceName + (request.live ? I18n.t("session.report.liveTag") : I18n.t("session.report.localTag", hits, request.db.size())) + report(request, reply);
         return new Report(success, request.live, sourceName, elapsedMs, hits, request.db.size(), writes,
                 returnValue, error, List.copyOf(diffs), logsJson, logCount, raw);
     }
@@ -204,12 +204,12 @@ final class Session implements AutoCloseable {
     }
 
     static String report(Request request,JsonObject reply) {
-        if(request.live) return "真实 Redis 读写 · 已执行的写入不会自动回滚\n\n"+
-                (reply.get("success").getAsBoolean()?"返回值\n"+JSON.toJson(reply.get("result")):"Lua error\n"+reply.get("result").getAsString())+
-                "\n\n远程命令统计\n"+reply.get("writes")+"\n\n日志\n"+PRETTY.toJson(reply.get("logs"));
+        if(request.live) return I18n.t("session.report.liveHeader")+
+                (reply.get("success").getAsBoolean()?I18n.t("session.report.returnValue")+"\n"+JSON.toJson(reply.get("result")):"Lua error\n"+reply.get("result").getAsString())+
+                "\n\n"+I18n.t("session.report.remoteWrites")+"\n"+reply.get("writes")+"\n\n"+I18n.t("session.report.logs")+"\n"+PRETTY.toJson(reply.get("logs"));
         if(!reply.get("success").getAsBoolean()) return "Lua error\n"+reply.get("result").getAsString();
-        StringBuilder out=new StringBuilder("返回值\n").append(JSON.toJson(reply.get("result")))
-                .append("\n\n本地写操作  ").append(reply.get("writes")).append("\n");
+        StringBuilder out=new StringBuilder(I18n.t("session.report.returnValue")).append('\n').append(JSON.toJson(reply.get("result")))
+                .append("\n\n").append(I18n.t("session.report.localWrites")).append(reply.get("writes")).append("\n");
         JsonObject after=reply.getAsJsonObject("db");
         for(var entry:request.db.entrySet()) {
             String k=entry.getKey();
@@ -222,7 +222,7 @@ final class Session implements AutoCloseable {
             Set<String> fields=new TreeSet<>(a.keySet());fields.addAll(b.keySet());
             for(String name:fields) diff(out,name,a.get(name),b.get(name));
         }
-        if(reply.get("logs").isJsonArray()) out.append("\n日志\n").append(PRETTY.toJson(reply.get("logs")));
+        if(reply.get("logs").isJsonArray()) out.append("\n").append(I18n.t("session.report.logs")).append('\n').append(PRETTY.toJson(reply.get("logs")));
         return out.toString();
     }
     static void diff(StringBuilder out,String field,JsonElement a,JsonElement b) {

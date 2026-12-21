@@ -16,13 +16,13 @@ record Schema(Path root, String script, String title, List<String> keys, List<St
     record Input(String script, List<String> keys, List<String> argv) {
         Input {
             if (keys == null || argv == null || keys.size()>32 || argv.size()>4096)
-                throw new IllegalArgumentException("需提供 keys 和 argv 数组，最多 32 个 Key、4096 个参数");
+                throw new IllegalArgumentException(I18n.t("schema.err.limits"));
             keys = List.copyOf(keys);
             argv = List.copyOf(argv);
         }
         void validate() {
             if (keys.stream().anyMatch(k -> k.isBlank() || k.length()>2048))
-                throw new IllegalArgumentException("Key 不能为空或超过 2048 个字符");
+                throw new IllegalArgumentException(I18n.t("schema.err.keyLen"));
         }
         static Input fromJson(String json,String script) {
             JsonObject raw = JsonParser.parseString(json).getAsJsonObject();
@@ -30,10 +30,10 @@ record Schema(Path root, String script, String title, List<String> keys, List<St
         }
         static List<String> strings(JsonObject o,String key) {
             List<String> list=new ArrayList<>();
-            if (!o.has(key) || !o.get(key).isJsonArray()) throw new IllegalArgumentException("缺少数组 " + key);
+            if (!o.has(key) || !o.get(key).isJsonArray()) throw new IllegalArgumentException(I18n.t("schema.err.missingArray", key));
             for (JsonElement v : o.getAsJsonArray(key)) {
                 if (!v.isJsonPrimitive() || !v.getAsJsonPrimitive().isString())
-                    throw new IllegalArgumentException(key+" 需使用字符串数组，请为数字加双引号");
+                    throw new IllegalArgumentException(I18n.t("schema.err.stringArray", key));
                 list.add(v.getAsString());
             }
             return list;
@@ -55,16 +55,16 @@ record Schema(Path root, String script, String title, List<String> keys, List<St
     private record Scope(Path root, JsonObject config, boolean discover) {}
 
     private static Scope configured(Path base,Path settings) throws IOException {
-        if (!settings.toRealPath().startsWith(base)) throw new IOException("配置文件超出目录范围: "+settings);
+        if (!settings.toRealPath().startsWith(base)) throw new IOException(I18n.t("schema.err.cfgScope", settings));
         JsonObject cfg;
         try {
             cfg=JsonParser.parseString(Files.readString(settings)).getAsJsonObject();
         } catch (JsonParseException | IllegalStateException e) {
-            throw new IOException("无法解析配置文件: "+settings,e);
+            throw new IOException(I18n.t("schema.err.cfgParse", settings),e);
         }
         Path root=base.resolve(get(cfg,"root",".")).toRealPath();
         if (!root.startsWith(base) || !Files.isDirectory(root))
-            throw new IOException("脚本根目录必须位于 "+base+" 内，请检查 "+settings);
+            throw new IOException(I18n.t("schema.err.rootScope", base, settings));
         return new Scope(root,cfg,false);
     }
 
@@ -160,7 +160,7 @@ record Schema(Path root, String script, String title, List<String> keys, List<St
             Map<String,String> choices=new LinkedHashMap<>();
             child(opt,"options").entrySet().forEach(e->choices.put(e.getKey(),e.getValue().getAsString()));
             int scale=Integer.parseInt(get(opt,"scale","0"));
-            if(scale<0 || scale>12) throw new IllegalArgumentException("scale 允许 0 到 12");
+            if(scale<0 || scale>12) throw new IllegalArgumentException(I18n.t("schema.err.scaleRange"));
             fields.add(new Field(n,get(opt,"label",n),get(opt,"hint",hints.getOrDefault(n,"")),
                     get(opt,"default",""),scale,choices));
         }
@@ -169,7 +169,7 @@ record Schema(Path root, String script, String title, List<String> keys, List<St
     }
     static List<String> ordered(TreeMap<Integer,String> map,boolean key) {
         if (map.isEmpty()) return List.of();
-        if (map.lastKey()>(key?32:256)) throw new IllegalArgumentException("脚本参数下标过大");
+        if (map.lastKey()>(key?32:256)) throw new IllegalArgumentException(I18n.t("schema.err.indexTooLarge"));
         for(int i=1;i<map.lastKey();i++) map.putIfAbsent(i,key?"{key"+i+"}":"arg"+i);
         return List.copyOf(map.values());
     }
@@ -186,7 +186,7 @@ record Schema(Path root, String script, String title, List<String> keys, List<St
                 default -> v;
             };
             if (f.scale>0 && !v.isEmpty()) {
-                if (!v.matches("-?\\d{1,30}(?:\\.\\d{1,"+f.scale+"})?")) throw new IllegalArgumentException(f.label+" 最多 "+f.scale+" 位小数");
+                if (!v.matches("-?\\d{1,30}(?:\\.\\d{1,"+f.scale+"})?")) throw new IllegalArgumentException(I18n.t("schema.err.decimalPlaces", f.label, f.scale));
                 v=new BigDecimal(v).movePointRight(f.scale).toBigIntegerExact().toString();
             }
             resolved.put(f.name,v);
@@ -194,7 +194,7 @@ record Schema(Path root, String script, String title, List<String> keys, List<St
         List<String> actualKeys=new ArrayList<>();
         for(String k:keys) actualKeys.add(SLOT.matcher(k).replaceAll(m->{
             String v=resolved.get(m.group(1));
-            if (validate && v.isBlank()) throw new IllegalArgumentException("请填写 "+m.group(1));
+            if (validate && v.isBlank()) throw new IllegalArgumentException(I18n.t("schema.err.required", m.group(1)));
             return Matcher.quoteReplacement(v.isEmpty()?m.group():v);
         }));
         Input input=new Input(script,actualKeys,args.stream().map(resolved::get).toList());
