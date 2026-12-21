@@ -12,7 +12,10 @@ final class Session implements AutoCloseable {
     static final Gson JSON = new GsonBuilder().disableHtmlEscaping().create();
     static final Gson PRETTY = new GsonBuilder().disableHtmlEscaping().setPrettyPrinting().create();
     record Source(String path,String text) {}
-    record Breakpoint(String path, int line) {}
+    record Breakpoint(String path, int line, String condition, boolean suspend, String logExpr, boolean logMessage, boolean temporary) {
+        Breakpoint(String path, int line) { this(path, line, null, true, null, false, false); }
+        Breakpoint(String path, int line, String condition) { this(path, line, condition, true, null, false, false); }
+    }
     record Request(Schema.Input input, Map<String,Snapshots.Value> db, Map<String,Source> sources,
                    Map<String,String> modules, List<Breakpoint> breakpoints,boolean live) {}
     private static final Pattern IMPORT=Pattern.compile("\\brequire\\s*\\(?\\s*['\"]([\\w./-]+)['\"]");
@@ -21,6 +24,7 @@ final class Session implements AutoCloseable {
     final Path directory;
     private volatile Process process;
     private volatile Socket peer;
+    private volatile Runnable closer;
     private volatile boolean closed;
 
     Session() throws IOException {
@@ -123,14 +127,18 @@ final class Session implements AutoCloseable {
         }
         throw new IOException("本地响应超过限制");
     }
+    void onClose(Runnable closer) { this.closer = closer; }
     synchronized public void close() {
         closed=true;
+        Runnable hook = closer;
+        closer = null;
+        if (hook != null) try { hook.run(); } catch(Exception ignored) {}
         try {server.close();} catch(IOException ignored) {}
         if (peer!=null) try {peer.close();} catch(IOException ignored) {}
         if (process!=null && process.isAlive()) process.destroyForcibly();
         try {
             Files.deleteIfExists(directory.resolve("ticket"));
-            Files.deleteIfExists(directory.resolve("mobdebug-path"));
+            Files.deleteIfExists(directory.resolve("debug-ticket"));
             Files.deleteIfExists(directory);
         } catch(IOException ignored) {}
     }

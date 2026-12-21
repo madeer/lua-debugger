@@ -400,7 +400,7 @@ final class DebugPanel extends JPanel implements Disposable {
         ++epoch;Session previous=active;active=null;
         if(previous!=null) previous.close();
         busy(false);status.setText(modes.getSelectedItem()==Mode.LIVE?
-                "已取消 · 真实写入不会回滚，暂停时请停止 IDEA 调试":"已取消 · 如在断点暂停，请同时停止 IDEA 调试");
+                "已取消 · 真实写入不会回滚":"已取消 · 调试会话已停止");
     }
     @Override public void dispose(){disposed=true;cancel();}
 }

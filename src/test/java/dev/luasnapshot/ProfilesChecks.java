@@ -3,7 +3,7 @@ package dev.luasnapshot;
 import com.google.gson.JsonParser;
 import java.util.*;
 
-/** 配置格式兼容已发布版本，必须能在 EmmyLua 带入的 Gson 2.8.6 上运行。 */
+/** 配置格式兼容已发布版本，并验证 IDEA 内置 Gson 环境下的读写行为。 */
 public final class ProfilesChecks {
     public static void main(String[] args) {
         String stored="""

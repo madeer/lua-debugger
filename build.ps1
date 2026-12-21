@@ -1,6 +1,5 @@
 ﻿param(
   [string]$Idea = $env:IDEA_HOME,
-  [string]$Emmy = "$env:APPDATA\JetBrains\IntelliJIdea2025.3\plugins\IntelliJ-EmmyLua",
   [string]$SampleProject = '',
   [switch]$CheckDebug,
   [switch]$CheckProfiles
@@ -9,9 +8,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 if (!$Idea) { throw 'Supply -Idea or set IDEA_HOME to the IntelliJ installation directory.' }
 $jdk = "$Idea\jbr\bin"
-$emmyJar = (Get-ChildItem "$Emmy\lib\EmmyLua-*.jar" | Where-Object Name -NotMatch 'searchableOptions' | Select-Object -First 1).FullName
-if (!$emmyJar) { throw 'EmmyLua plugin required' }
-$cp = "$Idea\lib\*;$Idea\lib\modules\*;$emmyJar"
+$cp = "$Idea\lib\*;$Idea\lib\modules\*"
 $stage = "build\stage-$([guid]::NewGuid().ToString('N'))"
 $plugin = "$stage\zip\lua-snapshot-debugger"
 $classes = "$stage\classes"
@@ -44,21 +41,13 @@ function Compress-SnapshotFolder($Source,$Target) {
 }
 Compress-SnapshotFolder $classes "$plugin\lib\lua-snapshot-debugger.jar"
 Invoke-SnapshotJavac src\test\java "$stage\tests" "$classes;$cp"
-$legacyGson = Join-Path $Emmy 'lib\gson-2.8.6.jar'
-if (Test-Path -LiteralPath $legacyGson) {
-  & "$jdk\java.exe" -ea "-Dfile.encoding=UTF-8" -cp "$legacyGson;$stage\tests;$classes;$cp" dev.luasnapshot.ProfilesChecks
-  if ($LASTEXITCODE) { throw 'Redis profile compatibility test failed with Gson 2.8.6' }
-}
-& "$jdk\java.exe" -ea "-Dfile.encoding=UTF-8" -cp "$stage\tests;$classes;$cp" dev.luasnapshot.MobDebugPathChecks (Resolve-Path "$plugin\runtime").Path $Emmy
-if ($LASTEXITCODE) { throw 'MobDebug module path compatibility test failed' }
 & "$jdk\java.exe" -ea "-Dsnapshot.test=true" "-Dfile.encoding=UTF-8" -cp "$stage\tests;$classes;$cp" dev.luasnapshot.Checks (Resolve-Path "$plugin\runtime").Path $SampleProject
 if ($LASTEXITCODE) { throw 'Tests failed' }
 if ($CheckDebug -or $CheckProfiles) {
-  # 单独组装测试实例，避免将测试启动器或 IDE 配置放入安装包。
+  # 单独组装测试实例（不含任何第三方 Lua 插件），避免将测试启动器或 IDE 配置放入安装包。
   $box = [IO.Path]::GetFullPath("$PSScriptRoot\$stage\sandbox")
   $testPlugin = "$box\plugins\lua-snapshot-debugger"
   New-Item -ItemType Directory "$box\config","$box\project","$testPlugin\lib" -Force | Out-Null
-  Copy-Item $Emmy "$box\plugins\IntelliJ-EmmyLua" -Recurse
   Copy-Item "$plugin\runtime" $testPlugin -Recurse
   Copy-Item examples\* "$box\project"
   Copy-Item $classes "$box\classes" -Recurse
@@ -83,4 +72,3 @@ Compress-SnapshotFolder "$stage\zip" "$stage\plugin.zip"
 $version = ([xml](Get-Content src/main/resources/META-INF/plugin.xml -Raw -Encoding UTF8)).'idea-plugin'.version
 Copy-Item "$stage\plugin.zip" "dist\lua-snapshot-debugger-$version.zip" -Force
 Write-Output "Built $PSScriptRoot\dist\lua-snapshot-debugger-$version.zip"
-

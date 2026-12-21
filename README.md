@@ -1,18 +1,17 @@
 # Lua Snapshot Debugger
 
-> English documentation: [README.en.md](README.en.md). The latest verified plugin package is available in the [v0.2.10 Release](https://github.com/madeer/lua-debugger/releases/tag/v0.2.10).
+> English documentation: [README.en.md](README.en.md). The latest verified plugin package is available in the [v0.3.0 Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.0).
 
 在 IntelliJ IDEA 中调试 Redis Lua。打开脚本，填写自动生成的表单，预览 KEYS 和 ARGV，在原文件打断点，查看返回值与数据变化。
 
-当前版本 0.2.10 为 Windows x64 预览版，目标兼容 IntelliJ IDEA 2024.2 至 2026.2（build 242–262，JBR 21 或更高版本）。0.2.9 的 Marketplace Plugin Verifier 已验证 2024.2.6 至 2026.2.7；构建和功能测试使用 IntelliJ IDEA 2025.3.1，分别验证 EmmyLua 1.4.23 和 1.4.26。插件依赖 EmmyLua 的调试 API，其他 EmmyLua 版本需单独验证。2026.3 暂不声明兼容，因为 EmmyLua 依赖尚未通过该版本验证。压缩包内提供 Lua 5.1、LuaSocket 和 lua-cjson。运行插件不依赖 Python、Docker、外部 Lua 或特定 Java 项目。
+当前版本 0.3.0 为 Windows x64 预览版，目标兼容 IntelliJ IDEA 2024.2 至 2026.2（build 242–262，JBR 21 或更高版本）。插件内置轻量级 Lua 5.1 调试器（支持断点、条件断点、F7/F8/Shift+F8/F9、调用栈、变量与表展开、表达式求值），**无需安装 EmmyLua 或任何第三方 Lua 插件**；若已安装 EmmyLua 等 Lua 语法插件，本插件会自动共存并复用其高亮与断点。压缩包内提供 Lua 5.1、LuaSocket 和 lua-cjson。运行插件不依赖 Python、Docker、外部 Lua 或特定 Java 项目。
 
 ## 安装与第一次调试
 
-1. 在 IDEA 的 **Settings → Plugins** 安装或启用 **EmmyLua**（插件 ID 为 `com.tang`）。
-2. 选择齿轮菜单中的 **Install Plugin from Disk**，打开 `lua-snapshot-debugger-0.2.10.zip`，如提示则重启。
-3. 在 IDEA 中直接打开仓库的 [examples](examples) 文件夹作为项目。在 [cart.lua](examples/cart.lua) 的 `local after = ...` 行打断点。右键选择 **Debug Redis Lua…**，也可以从 **View → Tool Windows → Lua Debugger** 打开。
-4. 选择 **离线 · 空快照**。点击 **运行**，应看到结果 `[0,2]`，以及 `cart:guest` 的字段与 TTL 变化。点击 **Debug**，插件会跳过启动暂停及其源码展示，直到命中业务断点或执行结束。启动阶段的内部调用栈不显示。F7 进入函数，F8 执行到下一条语句，F9 继续。请同时只开一个 EmmyLua MobDebug 会话，默认端口为 8172。
-5. 用 **另存** 保存参数，用 **载入** 打开用例。保存文件含用户填写的 Key 和参数，可能涉及敏感数据。建议用 `*.local.json` 命名并保存在本机。用例只包含脚本路径和参数，不含连接或密码。
+1. 在 IDEA 的 **Settings → Plugins** 中，选择齿轮菜单的 **Install Plugin from Disk**，打开 `lua-snapshot-debugger-0.3.0.zip`，如提示则重启（无需预先安装 EmmyLua；如需 Lua 语法高亮，可按需自选任意 Lua 语法插件）。
+2. 在 IDEA 中直接打开仓库的 [examples](examples) 文件夹作为项目。在 [cart.lua](examples/cart.lua) 的 `local after = ...` 行打断点。右键选择 **Debug Redis Lua…**，也可以从 **View → Tool Windows → Lua Debugger** 打开。
+3. 选择 **离线 · 空快照**。点击 **运行**，应看到结果 `[0,2]`，以及 `cart:guest` 的字段与 TTL 变化。点击 **Debug**，插件使用内置调试器并分配动态本机端口，直接执行至业务断点或执行结束（不展示启动器内部调用栈）。支持 F7 进入函数、F8 单步跳过、Shift+F8 跳出函数、F9 继续、条件断点、变量展开及表达式求值。
+4. 用 **另存** 保存参数，用 **载入** 打开用例。保存文件含用户填写的 Key 和参数，可能涉及敏感数据。建议用 `*.local.json` 命名并保存在本机。用例只包含脚本路径和参数，不含连接或密码。
 
 ## 为自己的项目配置表单
 
@@ -98,18 +97,16 @@ project/
 
 ## 从源码构建
 
-构建和功能验证基线为 Windows x64、PowerShell 7、IntelliJ IDEA 2025.3.1 JBR 21，支持分别使用 EmmyLua 1.4.23 和 1.4.26 验证。发布包声明兼容 IntelliJ IDEA 2024.2–2026.2（build 242–262）；0.2.9 的 Marketplace Plugin Verifier 已检查该范围，0.2.10 尚未重新执行完整版本矩阵。EmmyLua 的目录应包含 lib 子目录。
+构建和功能验证基线为 Windows x64、IntelliJ IDEA 2025.3.1（JBR 21），不再依赖任何第三方插件目录。
 
 ```powershell
-./build.ps1 -Idea 'C:\Tools\IntelliJ IDEA 2025.3' -Emmy 'C:\Tools\IntelliJ-EmmyLua'
+./build.ps1 -Idea 'C:\Tools\IntelliJ IDEA 2025.3'
 ```
 
 脚本直接使用本机 SDK，自动编译、运行离线 Lua 与模拟 Redis 测试并生成 dist 下的 ZIP。可选 `-SampleProject` 额外检查指定本地项目的脚本发现和依赖解析，不读取 Redis。构建阶段不会打包示例、测试、本地工程或连接配置。
 
-加上 `-CheckDebug` 可以在隔离的 IDEA 实例中用 EmmyLua 验证首次自动继续、业务断点、F8 和无断点执行。该测试使用离线示例，运行前请确保 MobDebug 默认端口 8172 空闲。
-
-0.2.10 修复了 EmmyLua 1.4.26 在 Windows 上将反斜杠路径直接拼入 Lua 字符串，导致调试启动报 `cannot open C:Users...` 的问题。插件通过 IDEA 插件管理器获取 MobDebug 的实际路径，以 UTF-8 会话文件传给 Lua，不再依赖已被转义破坏的 `package.path`；会话关闭时清理该文件。构建时自动验证新旧路径格式及包含空格、单引号的模块文件路径。
+加上 `-CheckDebug` 可以在不含任何第三方 Lua 插件的隔离 IDEA 实例中，验证内置调试器的断点、条件断点、变量展开、表达式求值、F7/F8/Shift+F8 和无断点执行（使用动态回环端口，无端口冲突）。
 
 加上 `-CheckProfiles` 可以在隔离的 IDEA 实例中验证 Redis 连接保存后的下拉框刷新、编辑、移除、空选项及执行模式保持，不访问 Redis。
 
-原生模块来源为 [Lua 5.1.5](https://www.lua.org/ftp/)、[LuaSocket 3.1.0](https://github.com/lunarmodules/luasocket/tree/v3.1.0) 和 [OpenResty lua-cjson](https://github.com/openresty/lua-cjson/tree/2.1.0.14)。如需重建，请在 x64 MSVC Developer PowerShell 中运行 `./build-runtime.ps1`，会下载固定版本并校验 SHA-256。第三方许可见 [licenses](licenses)。EmmyLua 单独安装。
+原生模块来源为 [Lua 5.1.5](https://www.lua.org/ftp/)、[LuaSocket 3.1.0](https://github.com/lunarmodules/luasocket/tree/v3.1.0) 和 [OpenResty lua-cjson](https://github.com/openresty/lua-cjson/tree/2.1.0.14)。如需重建，请在 x64 MSVC Developer PowerShell 中运行 `./build-runtime.ps1`，会下载固定版本并校验 SHA-256。第三方许可见 [licenses](licenses)。

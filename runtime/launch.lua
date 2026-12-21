@@ -59,24 +59,38 @@ function env.require(name)
     end
     return modules[name]
 end
--- EmmyLua may shorten source-root paths. Always register the editor's absolute line locations too.
-local mob=package.loaded.mobdebug
-if mob then
-    for _,bp in ipairs(request.breakpoints) do mob.setbreakpoint(bp.path,bp.line) end
-    local previous = mob.linemap
-    local internal = {
-        [(base..'/launch.lua'):lower()] = true,
-        [(base..'/redis_local.lua'):lower()] = true
-    }
-    -- 正常返回及异常展开时，Step Over 也可能落回启动器。内部行不再上报为暂停位置。
-    mob.linemap = function(line, source)
-        local file = source:gsub('^@',''):gsub('\\','/'):lower()
-        if internal[file] then return nil end
-        if previous then return previous(line,source) end
-        return line
+local dbgHandle = nil
+local dbgTicket = io.open('debug-ticket', 'r')
+if dbgTicket then
+    local dbgPort, dbgSecret = dbgTicket:read('*l', '*l')
+    dbgTicket:close()
+    if dbgPort and dbgSecret then
+        local debugger = dofile(base .. '/debugger.lua')
+        dbgHandle = debugger.attach(
+            tonumber(dbgPort),
+            dbgSecret,
+            request.breakpoints,
+            { base .. '/launch.lua', base .. '/redis_local.lua', base .. '/debugger.lua' },
+            request.sources,
+            env
+        )
+        -- 实时将 print / redis.log 输出同步到 IDEA Debug Console
+        local origLog = redis.log
+        function redis.log(level, ...)
+            origLog(level, ...)
+            local parts = {}
+            for i = 1, select('#', ...) do parts[i] = tostring(select(i, ...)) end
+            dbgHandle.output('stdout', table.concat(parts, ' '))
+        end
     end
 end
-local ok,result=xpcall(function() return run(input.script) end,debug.traceback)
+local function on_error(err)
+    local tb = debug.traceback(err, 2)
+    if dbgHandle then dbgHandle.onError(err, tb) end
+    return tb
+end
+local ok,result=xpcall(function() return run(input.script) end, on_error)
+if dbgHandle then dbgHandle.close() end
 local encoded,payload=pcall(json.encode,{success=ok,result=result,writes=writes,logs=logs,db=db})
 if not encoded then payload=json.encode({success=false,result=tostring(payload)}) end
 assert(link:send(payload..'\n'))
