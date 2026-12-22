@@ -11,7 +11,7 @@ if (!$Idea) { throw 'Supply -Idea or set IDEA_HOME to the IntelliJ installation 
 $jdk = "$Idea\jbr\bin"
 $cp = "$Idea\lib\*;$Idea\lib\modules\*"
 $stage = "build\stage-$([guid]::NewGuid().ToString('N'))"
-$plugin = "$stage\zip\lua-snapshot-debugger"
+$plugin = "$stage\zip\lua-debugger"
 $classes = "$stage\classes"
 New-Item -ItemType Directory -Force $classes,"$plugin\lib","$stage\tests",dist | Out-Null
 function Invoke-SnapshotJavac {
@@ -40,14 +40,14 @@ function Compress-SnapshotFolder($Source,$Target) {
     $zip.Dispose()
   }
 }
-Compress-SnapshotFolder $classes "$plugin\lib\lua-snapshot-debugger.jar"
+Compress-SnapshotFolder $classes "$plugin\lib\lua-debugger.jar"
 Invoke-SnapshotJavac src\test\java "$stage\tests" "$classes;$cp"
 & "$jdk\java.exe" -ea "-Dsnapshot.test=true" "-Dfile.encoding=UTF-8" -cp "$stage\tests;$classes;$cp" dev.luasnapshot.Checks (Resolve-Path "$plugin\runtime").Path $SampleProject
 if ($LASTEXITCODE) { throw 'Tests failed' }
 if ($CheckDebug -or $CheckProfiles -or $CheckSearchPopup) {
   # 单独组装测试实例（不含任何第三方 Lua 插件），避免将测试启动器或 IDE 配置放入安装包。
   $box = [IO.Path]::GetFullPath("$PSScriptRoot\$stage\sandbox")
-  $testPlugin = "$box\plugins\lua-snapshot-debugger"
+  $testPlugin = "$box\plugins\lua-debugger"
   New-Item -ItemType Directory "$box\config","$box\project","$testPlugin\lib" -Force | Out-Null
   Copy-Item "$plugin\runtime" $testPlugin -Recurse
   Copy-Item examples\* "$box\project"
@@ -60,7 +60,7 @@ if ($CheckDebug -or $CheckProfiles -or $CheckSearchPopup) {
   $starter.SetAttribute('implementation',$(if($CheckProfiles -or $CheckSearchPopup){'dev.luasnapshot.ProfileUiChecks'}else{'dev.luasnapshot.DebugChecks'}))
   $null = $descriptor.'idea-plugin'.extensions.AppendChild($starter)
   $descriptor.Save("$box\classes\META-INF\plugin.xml")
-  Compress-SnapshotFolder "$box\classes" "$testPlugin\lib\lua-snapshot-debugger.jar"
+  Compress-SnapshotFolder "$box\classes" "$testPlugin\lib\lua-debugger.jar"
   $launch = (Get-Content "$Idea\product-info.json" -Raw -Encoding UTF8 | ConvertFrom-Json).launch[0]
   $boot = ($launch.bootClassPathJarNames | ForEach-Object { "$Idea\lib\$_" }) -join ';'
   $vm = $launch.additionalJvmArguments | ForEach-Object { $_.Replace('%IDE_HOME%',$Idea) }
@@ -71,5 +71,5 @@ if ($CheckDebug -or $CheckProfiles -or $CheckSearchPopup) {
 }
 Compress-SnapshotFolder "$stage\zip" "$stage\plugin.zip"
 $version = ([xml](Get-Content src/main/resources/META-INF/plugin.xml -Raw -Encoding UTF8)).'idea-plugin'.version
-Copy-Item "$stage\plugin.zip" "dist\lua-snapshot-debugger-$version.zip" -Force
-Write-Output "Built $PSScriptRoot\dist\lua-snapshot-debugger-$version.zip"
+Copy-Item "$stage\plugin.zip" "dist\lua-debugger-$version.zip" -Force
+Write-Output "Built $PSScriptRoot\dist\lua-debugger-$version.zip"

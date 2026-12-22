@@ -1,4 +1,4 @@
--- Built-in Lua 5.1 debugger for Lua Snapshot Debugger (no external plugin required).
+-- Built-in Lua 5.1 debugger for Lua Debugger (no external plugin required).
 local socket = require('socket')
 local json = require('cjson')
 

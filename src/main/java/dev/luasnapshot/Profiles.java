@@ -21,7 +21,7 @@ final class Profiles {
     static final String OFFLINE="离线 · 空快照";
     private static final String KEY="dev.luasnapshot.profiles.v1";
     record Named(String name,Snapshots.Profile profile,String id) {
-        private CredentialAttributes attributes(){return new CredentialAttributes("Lua Snapshot Redis/"+id);}
+        private CredentialAttributes attributes(){return new CredentialAttributes("Lua Debugger Redis/"+id);}
         String password(){return PasswordSafe.getInstance().getPassword(attributes());}
         void password(String pw){PasswordSafe.getInstance().setPassword(attributes(),pw);}
     }

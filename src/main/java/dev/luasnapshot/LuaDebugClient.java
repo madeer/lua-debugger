@@ -40,7 +40,7 @@ final class LuaDebugClient implements AutoCloseable {
 
     void start(Consumer<JsonObject> onEvent, Supplier<List<Session.Breakpoint>> initialBreakpoints,
                BooleanSupplier breakOnError, Runnable onDisconnect) {
-        Thread thread = new Thread(() -> runLoop(onEvent, initialBreakpoints, breakOnError, onDisconnect), "lua-snapshot-debugger");
+        Thread thread = new Thread(() -> runLoop(onEvent, initialBreakpoints, breakOnError, onDisconnect), "lua-debugger");
         thread.setDaemon(true);
         thread.start();
     }

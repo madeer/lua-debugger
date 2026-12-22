@@ -1,8 +1,8 @@
-# Lua Snapshot Debugger
+# Lua Debugger
 
 在 IntelliJ IDEA 中调试 Redis Lua：自动生成 `KEYS` / `ARGV` 参数表单，支持离线执行、Redis 快照、真实 Redis 调试，以及源码断点、单步和变量查看。
 
-> English: [README.en.md](README.en.md) · 最新版本：[v0.3.4 Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.4)
+> English: [README.en.md](README.en.md) · 最新版本：[v0.3.5 Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.5)
 
 ## 主要能力
 
@@ -19,11 +19,11 @@
 | --- | --- |
 | 操作系统 | Windows x64 |
 | IntelliJ IDEA | 2024.2–2026.2，build 242–262 |
-| 当前版本 | 0.3.4 |
+| 当前版本 | 0.3.5 |
 
 ## 快速开始
 
-1. 从 [Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.4) 下载 `lua-snapshot-debugger-0.3.4.zip`，在 **Settings → Plugins → Install Plugin from Disk** 中安装。
+1. 从 [Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.5) 下载 `lua-debugger-0.3.5.zip`，在 **Settings → Plugins → Install Plugin from Disk** 中安装。
 2. 用 IDEA 打开 [examples](examples) 目录。
 3. 打开 [examples/cart.lua](examples/cart.lua)，右键选择 **Debug Redis Lua…**，或打开 **View → Tool Windows → Lua Debugger**。
 4. 选择 **离线 · 空快照**，点击 **运行**。示例会返回 `[0,2]`，并显示 `cart:guest` 的数据变化。
