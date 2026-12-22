@@ -2,7 +2,7 @@
 
 Debug Redis Lua scripts in IntelliJ IDEA. The plugin generates `KEYS` / `ARGV` forms, supports offline execution, Redis snapshots, live Redis debugging, and source-level Lua debugging.
 
-> 中文文档：[README.md](README.md) · Latest release: [v0.3.5](https://github.com/madeer/lua-debugger/releases/tag/v0.3.5)
+> 中文文档：[README.md](README.md) · Latest release: [v0.3.6](https://github.com/madeer/lua-debugger/releases/tag/v0.3.6)
 
 ## What it does
 
@@ -18,12 +18,12 @@ Debug Redis Lua scripts in IntelliJ IDEA. The plugin generates `KEYS` / `ARGV` f
 | Item | Requirement |
 | --- | --- |
 | Operating system | Windows x64 |
-| IntelliJ IDEA | 2024.2–2026.2, builds 242–262 |
-| Current version | 0.3.5 |
+| IntelliJ IDEA | 2024.2 or later, build 242 or later, no upper build limit |
+| Current version | 0.3.6 |
 
 ## Quick start
 
-1. Download `lua-debugger-0.3.5.zip` from the [Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.5), then install it from **Settings → Plugins → Install Plugin from Disk**.
+1. Download `lua-debugger-0.3.6.zip` from the [Release](https://github.com/madeer/lua-debugger/releases/tag/v0.3.6), then install it from **Settings → Plugins → Install Plugin from Disk**.
 2. Open the [examples](examples) directory as an IDEA project.
 3. Open [examples/cart.lua](examples/cart.lua), right-click it, and choose **Debug Redis Lua…**. You can also open **View → Tool Windows → Lua Debugger**.
 4. Select **Offline · Empty Snapshot** and click **Run**. The sample returns `[0,2]` and shows the changes to `cart:guest`.

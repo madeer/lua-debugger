@@ -8,9 +8,14 @@ Debug Redis Lua scripts in IntelliJ IDEA with generated KEYS/ARGV forms, offline
 
 Lua Debugger helps developers inspect and debug Redis Lua scripts directly in IntelliJ IDEA. It scans the script to generate editable KEYS and ARGV forms, supports offline and Redis snapshot execution, and includes a built-in Lua 5.1 debugger so breakpoints, stepping, variable inspection, and expression evaluation work directly in the Lua file you are editing — with no third-party Lua plugin required.
 
-The plugin is a Windows x64 preview release targeting IntelliJ IDEA 2024.2 through 2026.2 (builds 242–262, JBR 21 or newer). It bundles Lua 5.1, LuaSocket, and lua-cjson, and does not require EmmyLua, Python, Docker, an external Lua installation, or a Java project. If EmmyLua or another Lua syntax plugin is installed, it coexists cleanly and reuses existing breakpoints and highlighting.
+The plugin is a Windows x64 preview release requiring IntelliJ IDEA 2024.2 or later (build 242 or later, JBR 21 or newer), with no upper build limit. It bundles Lua 5.1, LuaSocket, and lua-cjson, and does not require EmmyLua, Python, Docker, an external Lua installation, or a Java project. If EmmyLua or another Lua syntax plugin is installed, it coexists cleanly and reuses existing breakpoints and highlighting.
 
 Use offline mode for safe local simulation, snapshot mode to load Redis data into memory before execution, or real Redis mode when you need to inspect live reads and writes. Real Redis mode shows the target connection and KEYS before execution and restricts access to the keys declared by the current script.
+
+## Release notes for 0.3.6
+
+- Removed the IDE build upper limit so build 263 and later are no longer excluded by the plugin descriptor.
+- Kept the minimum supported IDE build at 242 (IntelliJ IDEA 2024.2).
 
 ## Release notes for 0.3.5
 
